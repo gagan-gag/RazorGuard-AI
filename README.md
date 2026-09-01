@@ -159,43 +159,7 @@ All 19 features are engineered using strict backward-looking historical baseline
 
 ---
 
-## ⏱️ Exact 3–5 Minute Hackathon Demo Walkthrough
 
-When presenting to judges, execute this exact sequence:
-
-1. **0:00 – 0:45 | The First 60 Seconds (Risk Overview Dashboard)**
-   * Open `http://localhost:5173`. Point to the 4-Pillar Executive Summary strip:
-     * **What**: AI Transaction Risk Management.
-     * **Why**: Stop fraud attacks while eliminating false positives.
-     * **How**: ML + SHAP + Grounded AI + Deterministic Policy + Human Gate.
-     * **Business Value**: ₹450k FP cost saved with 99.6% recall.
-   * Point out the **Loss Prevented (₹33.85M)** and **Ecosystem Health Index (24/100)**.
-2. **0:45 – 1:30 | The Showcase Anomaly (`RP-DEMO-CRITICAL`)**
-   * In the **Requires Attention** queue, click **Investigate** on `RP-DEMO-CRITICAL` (₹185,000).
-   * Note the Top Banner: **Risk Score 100/100 (CRITICAL, p=0.9999)**.
-   * Walk through the visual 7-step lifecycle stepper at the top of the page.
-3. **1:30 – 2:30 | SHAP Explainability & Grounded AI Investigation**
-   * **Layer 2 (SHAP TreeExplainer)**: Show exact feature attribution drivers:
-     * *Amount Deviation (+14.5x surge, +6.3 pts)*
-     * *Device Fingerprint Mismatch (+4.2 pts)*
-     * *Velocity Surge (+3.8 pts)*
-   * **Layer 3 (AI Risk Investigator)**: Click `[ Run Investigation ]`.
-     * Watch live telemetry analysis progress animation.
-     * Show structured **Assessment**, **Grounded Evidence Cards**, and **Estimated Exposure (₹175,750)**. Emphasize: *All evidence is grounded in real telemetry — zero hallucinated facts.*
-4. **2:30 – 3:15 | Deterministic Policy & Human Approval Gate**
-   * **Layer 4 (Policy Chain)**: Point to *Critical Risk Anomaly Policy v1.0* triggering `Action: SIMULATED_HOLD`.
-   * **Layer 5 (Human Analyst Gate)**: Click `[ Reject ]` or `[ Approve ]`.
-   * Fill analyst verification notes in the confirmation modal and click `[ Confirm & Log Decision ]`.
-   * Observe the instant success toast and real-time addition to the **Immutable Audit Timeline**.
-5. **3:15 – 4:00 | The False Positive Story (`RP-DEMO-LEGIT-HIGH-VALUE`)**
-   * Select `💎 LEGIT HIGH VALUE` in the top scenario picker.
-   * Point to the special banner: ₹85,000 cleared with **LOW risk (2/100)** due to 800-day verified account history, 60 clean prior transactions, and zero dispute flags.
-   * *Punchline: "Risk detection is NOT simply blocking expensive transactions."*
-6. **4:00 – 4:45 | Model Governance & Compliance Audit Trail**
-   * Navigate to **Model Performance**: Show canonical confusion matrix (TP: 539, TN: 6,954, FP: 5, FN: 2) and ₹450,797.34 FP cost reduction.
-   * Navigate to **Audit Logs**: Inspect the SOC-2 / ISO 27001–aligned chronological audit trail.
-
----
 
 ## 🗂️ Project Structure
 
