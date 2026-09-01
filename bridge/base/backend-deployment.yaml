@@ -1,0 +1,82 @@
+#! backend-deployment.yaml
+# Generated code, do not edit
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: backend
+    namespace: razorguardai
+    labels:
+        com.docker.compose.project: razorguardai
+        com.docker.compose.service: backend
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            com.docker.compose.project: razorguardai
+            com.docker.compose.service: backend
+    strategy:
+        type: Recreate
+    template:
+        metadata:
+            labels:
+                com.docker.compose.project: razorguardai
+                com.docker.compose.service: backend
+                com.docker.compose.network.default: "true"
+        spec:
+            restartPolicy: unless-stopped
+            containers:
+                - name: razorguard-backend
+                  image: razorguardai-backend
+                  imagePullPolicy: IfNotPresent
+                  args:
+                    - uvicorn
+                    - app.main:app
+                    - --host
+                    - 0.0.0.0
+                    - --port
+                    - 8000
+                    - --reload
+                  env:
+                    - name: ALLOWED_ORIGINS
+                      value: "http://localhost:3000,http://localhost:5173"
+                    - name: APP_DEBUG
+                      value: "true"
+                    - name: APP_ENV
+                      value: "development"
+                    - name: APP_PORT
+                      value: "8000"
+                    - name: DATABASE_URL
+                      value: "postgresql://razorguard:razorguard_secret@postgres:5432/razorguard_db"
+                    - name: MODEL_VERSION
+                      value: "v0.1.0"
+                    - name: POSTGRES_DB
+                      value: "razorguard_db"
+                    - name: POSTGRES_HOST
+                      value: "localhost"
+                    - name: POSTGRES_PASSWORD
+                      value: "razorguard_secret"
+                    - name: POSTGRES_PORT
+                      value: "5432"
+                    - name: POSTGRES_USER
+                      value: "razorguard"
+                    - name: RISK_THRESHOLD_HIGH
+                      value: "0.75"
+                    - name: RISK_THRESHOLD_MEDIUM
+                      value: "0.45"
+                    - name: SECRET_KEY
+                      value: "change-me-in-production"
+                  ports:
+                    - name: backend-8000
+                      containerPort: 8000
+                  volumeMounts:
+                    - name: app
+                      mountPath: /app
+                    - name: app-data
+                      mountPath: /app/data
+            volumes:
+                - name: app
+                  hostPath:
+                    path: D:\PROJECTS\RazorGuard AI\backend
+                - name: app-data
+                  hostPath:
+                    path: D:\PROJECTS\RazorGuard AI\data
