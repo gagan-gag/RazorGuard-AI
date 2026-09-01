@@ -3,17 +3,25 @@ RazorGuard AI — FastAPI Application Entrypoint
 "Intelligent Risk. Explainable Decisions."
 """
 import os
+import sys
 from contextlib import asynccontextmanager
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+backend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if backend_path not in sys.path:
+    sys.path.insert(0, backend_path)
+
+from dotenv import load_dotenv
+load_dotenv()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from dotenv import load_dotenv
-
 from app.database.engine import engine
 from app.database.base import Base
 import app.models  # Ensures all models are registered with Base.metadata
 from app.api import api_router
-
-load_dotenv()
 
 
 @asynccontextmanager
