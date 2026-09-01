@@ -4,7 +4,7 @@
   "model_type": "xgboost_classifier",
   "dataset_version": "synthetic_transactions_v1",
   "dataset_disclaimer": "The model is evaluated on a temporally held-out synthetic dataset designed to simulate identifiable payment-risk behaviors. These results demonstrate system capability but should not be interpreted as production fraud-detection performance.",
-  "evaluation_timestamp": "2026-08-29T12:43:41.116128+00:00",
+  "evaluation_timestamp": "2026-09-01T12:42:08.251896+00:00",
   "dataset_size": 50000,
   "train_samples": 35000,
   "validation_samples": 7500,
