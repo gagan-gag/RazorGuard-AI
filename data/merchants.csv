@@ -1,0 +1,101 @@
+id,name,category,country,city,email,phone,risk_tier,monthly_volume,avg_transaction_value,chargeback_rate,refund_rate,is_active,is_flagged
+1f88e53a-901c-54c4-8719-253c8f4b49a2,Merchant Gaming #001,gaming,IN,Mumbai,support@merchant001.synth.in,+919823756669,standard,33851139.4,13404.26,0.0111,0.0384,True,False
+82c9fd9d-b08a-5c9f-8065-eb0c6c6df7cb,Merchant Gaming #002,gaming,IN,Surat,support@merchant002.synth.in,+919877827638,standard,30120835.52,8506.43,0.0057,0.0431,True,False
+67a9463a-3e02-507d-af44-ef1e427cc7d1,Merchant Food Delivery #003,food_delivery,IN,Hyderabad,support@merchant003.synth.in,+919831429110,standard,34922062.78,5235.71,0.012,0.0822,True,False
+3b7e1ae1-dab7-5717-ae66-e2ae83326815,Merchant Travel #004,travel,IN,Hyderabad,support@merchant004.synth.in,+919822981052,high,17981020.06,5290.54,0.0134,0.0356,True,True
+3d998fcd-2ec2-5df2-becf-d52b9f976f31,Merchant E-Commerce #005,e-commerce,IN,Ahmedabad,support@merchant005.synth.in,+919884093639,standard,14694255.16,9503.87,0.0293,0.0527,True,False
+87ce0692-4be6-5ec1-939d-2792210326bd,Merchant Crypto Exchange #006,crypto_exchange,IN,Surat,support@merchant006.synth.in,+919848840994,low,49261814.96,12858.7,0.0004,0.0215,True,False
+271d945d-0a99-5845-aa7e-b10850f15850,Merchant Gaming #007,gaming,IN,Kolkata,support@merchant007.synth.in,+919859684848,standard,17795771.48,10118.59,0.0209,0.0519,True,False
+f46e189d-6417-5a6c-bc60-d5edcfd0d163,Merchant Gaming #008,gaming,IN,Surat,support@merchant008.synth.in,+919872043515,standard,19003799.32,14844.95,0.0184,0.0447,True,False
+a0138082-4690-5a3d-81f7-95c076aba59d,Merchant Digital Goods #009,digital_goods,IN,Pune,support@merchant009.synth.in,+919814308421,standard,40262037.75,6137.24,0.0244,0.0437,True,False
+253eb4eb-1fc8-547f-b4d6-824cf5779d36,Merchant Gaming #010,gaming,IN,Hyderabad,support@merchant010.synth.in,+919838538251,high,32789161.33,6055.35,0.0192,0.0731,True,False
+f0e7fcb4-02fc-547c-87f5-fcfb0f12a497,Merchant Utilities #011,utilities,IN,Delhi,support@merchant011.synth.in,+919845264581,standard,37363339.89,6540.82,0.0112,0.0637,True,False
+48de39bc-17d4-5354-ae1e-617586008339,Merchant Food Delivery #012,food_delivery,IN,Pune,support@merchant012.synth.in,+919822201654,standard,37801318.77,12944.32,0.0299,0.0606,True,False
+139dcbee-d1c1-5c9e-a009-e79ce4f3a915,Merchant Travel #013,travel,IN,Delhi,support@merchant013.synth.in,+919861220073,standard,29814627.0,7127.14,0.0156,0.0338,True,False
+9834eca7-9b73-5285-aeb4-c8d7e0214999,Merchant Saas #014,saas,IN,Jaipur,support@merchant014.synth.in,+919882070937,standard,37556346.09,11575.26,0.0053,0.0732,True,False
+ea5f7b63-d579-5b95-9592-a42393ef49fd,Merchant Crypto Exchange #015,crypto_exchange,IN,Bengaluru,support@merchant015.synth.in,+919845351479,standard,48595810.54,11477.04,0.009,0.0302,True,False
+a8e3eb77-8571-5d02-9f07-d23b1e98cbf5,Merchant Gaming #016,gaming,IN,Chennai,support@merchant016.synth.in,+919860185867,standard,38137414.46,8182.81,0.0177,0.0419,True,False
+5bfe238f-50cf-5162-9bd1-58a2d30b0004,Merchant E-Commerce #017,e-commerce,IN,Surat,support@merchant017.synth.in,+919851273847,standard,12010642.9,3764.9,0.0055,0.0857,True,False
+11caf0b3-13ea-597a-81a9-a5514656c43b,Merchant Gaming #018,gaming,IN,Bengaluru,support@merchant018.synth.in,+919881498611,standard,38303429.74,2100.19,0.0254,0.0887,True,False
+746d04e1-a42b-59b7-9749-a707c3d58fe3,Merchant Utilities #019,utilities,IN,Jaipur,support@merchant019.synth.in,+919838427073,low,46449228.98,11377.92,0.0027,0.0202,True,False
+5a6d2165-8009-5bcd-80f1-35fe72a97094,Merchant Digital Goods #020,digital_goods,IN,Chennai,support@merchant020.synth.in,+919879467853,standard,22601732.76,3869.0,0.0218,0.0524,True,False
+943818dd-fe1e-574d-bad9-7fe6dc9e3b4a,Merchant Gaming #021,gaming,IN,Pune,support@merchant021.synth.in,+919810965138,low,3596104.65,9540.32,0.0028,0.0197,True,False
+49525b0a-893f-5634-b26d-29285faee514,Merchant Digital Goods #022,digital_goods,IN,Bengaluru,support@merchant022.synth.in,+919841944441,high,13959939.34,7384.13,0.0265,0.0343,True,False
+d7dbcabd-cfb1-5614-a71a-c7df7106263f,Merchant Utilities #023,utilities,IN,Hyderabad,support@merchant023.synth.in,+919823009833,standard,32966188.34,5443.6,0.0252,0.0414,True,False
+39022335-e8d6-51d6-ac0c-ab11e75f707b,Merchant Food Delivery #024,food_delivery,IN,Ahmedabad,support@merchant024.synth.in,+919896728778,standard,4965972.66,6158.79,0.0064,0.0692,True,False
+3f0917d2-c7b6-5c31-9d80-76abbe94cf88,Merchant Crypto Exchange #025,crypto_exchange,IN,Bengaluru,support@merchant025.synth.in,+919866623995,standard,9215227.39,7046.9,0.0098,0.0569,True,False
+cd858119-6bd0-5c26-ab58-5d321d1e9ef7,Merchant Gaming #026,gaming,IN,Ahmedabad,support@merchant026.synth.in,+919897529405,standard,49964159.3,12573.21,0.0264,0.0359,True,False
+a5acf00e-7621-5193-8a6f-af6e514a7fd5,Merchant Gaming #027,gaming,IN,Hyderabad,support@merchant027.synth.in,+919863826716,low,45127021.13,2636.63,0.0025,0.0103,True,False
+c3361067-f04e-5af1-b4dd-d54dde40197a,Merchant E-Commerce #028,e-commerce,IN,Kolkata,support@merchant028.synth.in,+919866775103,standard,34844745.6,11011.48,0.0246,0.0573,True,False
+f760597c-9fff-5bdd-8c53-e027a567ed6c,Merchant Utilities #029,utilities,IN,Delhi,support@merchant029.synth.in,+919882772208,low,3094830.7,4841.35,0.0012,0.0065,True,False
+ff2b6995-5a12-528c-aed3-df2ed9989113,Merchant E-Commerce #030,e-commerce,IN,Surat,support@merchant030.synth.in,+919817634247,standard,48040906.22,1385.65,0.028,0.0619,True,False
+398bc1a0-6514-54b2-8aab-1e5ddf065cc5,Merchant Travel #031,travel,IN,Bengaluru,support@merchant031.synth.in,+919826090908,standard,47082726.56,8631.2,0.0219,0.0441,True,False
+6da15347-67e1-584e-bdd9-e6847103c699,Merchant E-Commerce #032,e-commerce,IN,Surat,support@merchant032.synth.in,+919852462441,low,46738577.57,3223.04,0.0033,0.0191,True,False
+9b64affa-9b04-53f4-b085-f4bb6b219d91,Merchant Crypto Exchange #033,crypto_exchange,IN,Hyderabad,support@merchant033.synth.in,+919871367643,standard,15843050.95,11327.59,0.0083,0.0687,True,False
+9fff183b-627e-5d14-991f-03b377d921dc,Merchant Gaming #034,gaming,IN,Mumbai,support@merchant034.synth.in,+919819832887,standard,26904838.48,7687.09,0.03,0.0898,True,False
+dcb99a31-7425-5121-8e9e-ecae8f416686,Merchant Travel #035,travel,IN,Pune,support@merchant035.synth.in,+919831172421,standard,21937319.42,8239.63,0.027,0.0522,True,False
+c2dc23ec-9360-557a-8364-a2f3adeaa6d3,Merchant Saas #036,saas,IN,Surat,support@merchant036.synth.in,+919899639081,high,40864351.55,4630.81,0.0252,0.0617,True,False
+64505278-92b9-5423-9c24-f09b7d293788,Merchant Travel #037,travel,IN,Chennai,support@merchant037.synth.in,+919846553958,low,14123725.76,3317.32,0.0006,0.0188,True,False
+e68f0f18-0bb3-5db3-aec5-408b8084ee4c,Merchant Crypto Exchange #038,crypto_exchange,IN,Hyderabad,support@merchant038.synth.in,+919843704923,standard,45271557.73,12722.33,0.0263,0.0603,True,False
+d4b90f38-3f14-5c37-84f7-538dd8349091,Merchant Gaming #039,gaming,IN,Kolkata,support@merchant039.synth.in,+919827558317,standard,31873813.2,4076.94,0.0061,0.05,True,False
+33f74cf3-208d-5690-9a80-024226f6d9e9,Merchant Utilities #040,utilities,IN,Jaipur,support@merchant040.synth.in,+919830005727,standard,27302234.95,12552.01,0.019,0.0367,True,False
+248c480e-217d-5d59-a1b4-1a884ad65ce1,Merchant Travel #041,travel,IN,Kolkata,support@merchant041.synth.in,+919815354599,low,44951285.59,3309.13,0.0016,0.0275,True,False
+3945ed5d-f763-560a-b17e-03f84fbd39bf,Merchant Digital Goods #042,digital_goods,IN,Bengaluru,support@merchant042.synth.in,+919893303777,standard,37486406.68,13901.3,0.019,0.0825,True,False
+e2e1ef0f-e4cf-557e-96e3-b30ed3360f13,Merchant Digital Goods #043,digital_goods,IN,Delhi,support@merchant043.synth.in,+919813326769,high,9009065.14,13882.41,0.0253,0.0829,True,False
+f1f05f5b-cb92-5551-a175-05da7a716807,Merchant Food Delivery #044,food_delivery,IN,Hyderabad,support@merchant044.synth.in,+919815197528,standard,42936732.9,3492.02,0.0247,0.0365,True,False
+369d8d59-1b0e-5f4d-8fc3-198b71703d76,Merchant Utilities #045,utilities,IN,Pune,support@merchant045.synth.in,+919813176186,standard,33018657.48,6097.3,0.0249,0.0437,True,False
+6d189f24-0e07-5e4a-82c1-0ba47d19fe8c,Merchant Saas #046,saas,IN,Bengaluru,support@merchant046.synth.in,+919863643924,high,33991930.01,12686.19,0.012,0.0685,True,False
+7706b719-ea61-5a90-8e4d-20930b50c4fb,Merchant E-Commerce #047,e-commerce,IN,Bengaluru,support@merchant047.synth.in,+919845630292,standard,1960947.01,9029.25,0.0115,0.0648,True,False
+579a290d-aabb-554a-8c7c-2f9c81a866d4,Merchant Crypto Exchange #048,crypto_exchange,IN,Pune,support@merchant048.synth.in,+919887388337,standard,9544434.79,856.92,0.0296,0.0369,True,False
+5595e9de-65ad-5b79-8760-f65e900564c4,Merchant Food Delivery #049,food_delivery,IN,Mumbai,support@merchant049.synth.in,+919836445607,standard,18242862.52,1235.61,0.0252,0.0712,True,False
+92175c62-9c5d-591f-8b53-0b0ef5ef312a,Merchant Crypto Exchange #050,crypto_exchange,IN,Surat,support@merchant050.synth.in,+919850308572,standard,25380769.08,10070.01,0.0262,0.0732,True,False
+5edef4e0-aa26-5196-bdfc-1873b0b08226,Merchant Crypto Exchange #051,crypto_exchange,IN,Kolkata,support@merchant051.synth.in,+919899245317,standard,47021165.35,10224.31,0.0189,0.0415,True,False
+1e2a2df4-e676-5525-82c6-610486d32212,Merchant Travel #052,travel,IN,Surat,support@merchant052.synth.in,+919850785405,standard,14381340.16,6562.34,0.0152,0.08,True,False
+68bba04e-3450-5252-aff0-f8d41764fe91,Merchant Crypto Exchange #053,crypto_exchange,IN,Ahmedabad,support@merchant053.synth.in,+919832775593,standard,32959594.71,4400.04,0.0219,0.0607,True,False
+549ec92e-12b9-583c-ba69-192fac584e16,Merchant Crypto Exchange #054,crypto_exchange,IN,Bengaluru,support@merchant054.synth.in,+919840150759,standard,40337816.58,2380.84,0.0238,0.0704,True,False
+8436f9f6-85bb-5d5b-918a-6d3f3eb152b2,Merchant E-Commerce #055,e-commerce,IN,Hyderabad,support@merchant055.synth.in,+919871124923,high,20751328.5,9520.53,0.0203,0.0761,True,True
+8e55b28d-fcc4-5cd4-8df1-ab83093f35b4,Merchant Food Delivery #056,food_delivery,IN,Ahmedabad,support@merchant056.synth.in,+919824305904,standard,38932099.32,3438.85,0.0087,0.0713,True,False
+00570864-be67-5930-bb4f-b645d8f9b37f,Merchant Utilities #057,utilities,IN,Mumbai,support@merchant057.synth.in,+919827896471,standard,40080759.26,10080.15,0.0279,0.0373,True,False
+676fe070-d7be-5b14-a944-b8588eec05ca,Merchant Crypto Exchange #058,crypto_exchange,IN,Ahmedabad,support@merchant058.synth.in,+919883534128,standard,22323384.92,2555.54,0.023,0.0603,True,False
+5039fe05-d480-52f2-a6a6-04bef716610c,Merchant Utilities #059,utilities,IN,Ahmedabad,support@merchant059.synth.in,+919879967676,standard,24255621.0,3740.84,0.0112,0.0683,True,False
+1e350ce7-1331-5a1f-9416-5fa8a42c47b2,Merchant Utilities #060,utilities,IN,Bengaluru,support@merchant060.synth.in,+919882498004,standard,4074854.0,2432.29,0.0109,0.0502,True,False
+3872e44c-baed-55a0-9612-9e63e464b3df,Merchant Food Delivery #061,food_delivery,IN,Delhi,support@merchant061.synth.in,+919882828034,standard,23322918.95,1121.53,0.0066,0.0545,True,False
+843ca4cc-15f1-527d-ab85-e2e61c1482d2,Merchant Food Delivery #062,food_delivery,IN,Kolkata,support@merchant062.synth.in,+919887267850,high,19050032.39,287.26,0.0196,0.0717,True,False
+ec9df02e-0760-5d5d-b725-e20e94ce944e,Merchant Food Delivery #063,food_delivery,IN,Kolkata,support@merchant063.synth.in,+919839600202,standard,24437062.4,4239.44,0.0234,0.078,True,False
+e5916d1f-05fd-5f22-93d2-7a03ba7530fc,Merchant Utilities #064,utilities,IN,Mumbai,support@merchant064.synth.in,+919832151928,standard,42033257.87,13809.22,0.0217,0.0779,True,False
+b3cabcde-60c6-5753-a169-f3e8c58425a9,Merchant E-Commerce #065,e-commerce,IN,Kolkata,support@merchant065.synth.in,+919867527432,standard,6828189.39,7033.14,0.0216,0.035,True,False
+fc453d0e-2376-5517-8cc7-8c6d6d349585,Merchant E-Commerce #066,e-commerce,IN,Chennai,support@merchant066.synth.in,+919860885459,standard,13948917.95,14277.82,0.0103,0.0496,True,False
+fd4b07e7-7f90-5aa0-bb49-298693a7343b,Merchant Food Delivery #067,food_delivery,IN,Chennai,support@merchant067.synth.in,+919816990811,standard,49995396.03,5379.41,0.0168,0.0749,True,False
+5fdbd99e-e4c9-5030-ab32-cdbcaf78a181,Merchant Gaming #068,gaming,IN,Mumbai,support@merchant068.synth.in,+919812735359,standard,31085716.05,3730.47,0.0287,0.042,True,False
+e38d189a-e021-5839-a412-cedb5d22048d,Merchant Utilities #069,utilities,IN,Bengaluru,support@merchant069.synth.in,+919859512272,standard,8431067.71,9187.26,0.0104,0.072,True,False
+f25c15d4-1c70-5ce6-92c4-b1d6b088512f,Merchant Gaming #070,gaming,IN,Delhi,support@merchant070.synth.in,+919851870192,high,28811046.58,13638.79,0.0077,0.0315,True,False
+5d3f7015-d5ec-5822-8acc-8571d0597763,Merchant Digital Goods #071,digital_goods,IN,Bengaluru,support@merchant071.synth.in,+919850477742,standard,42522147.29,9086.09,0.0258,0.0446,True,False
+5dc065dc-8465-5405-afed-932876c03890,Merchant Gaming #072,gaming,IN,Surat,support@merchant072.synth.in,+919859737181,standard,3494388.99,9783.64,0.0137,0.0557,True,False
+4e377c5f-9b7a-5fc7-ae29-d23e97bbe73a,Merchant E-Commerce #073,e-commerce,IN,Kolkata,support@merchant073.synth.in,+919895306788,standard,44584171.99,7004.14,0.0076,0.0876,True,False
+054148cb-2371-535a-ac6b-105d5000256e,Merchant Travel #074,travel,IN,Kolkata,support@merchant074.synth.in,+919892666356,low,40419550.98,8164.96,0.0027,0.0213,True,False
+ff70e8ee-a4bd-5543-9df8-2807652f671f,Merchant Utilities #075,utilities,IN,Ahmedabad,support@merchant075.synth.in,+919842949803,standard,41545014.39,1482.61,0.0233,0.0461,True,False
+b529081c-6fe9-583a-b29e-29505f114079,Merchant Utilities #076,utilities,IN,Hyderabad,support@merchant076.synth.in,+919855150390,standard,1483564.89,12794.1,0.0192,0.0701,True,False
+3b857b5b-cc7e-50a0-bd80-69fb6370d9dd,Merchant Travel #077,travel,IN,Ahmedabad,support@merchant077.synth.in,+919890014570,standard,35074128.33,4288.77,0.0249,0.0504,True,False
+9fa8a365-a4be-5c5a-961a-2dda7a3b5a86,Merchant E-Commerce #078,e-commerce,IN,Jaipur,support@merchant078.synth.in,+919875575808,high,27781051.77,3756.79,0.0071,0.0732,True,False
+d886beca-1bd0-5db1-b7ce-3a429ab9a545,Merchant Utilities #079,utilities,IN,Ahmedabad,support@merchant079.synth.in,+919842655866,standard,15344991.2,8807.02,0.0073,0.0433,True,False
+d8e9a23c-3918-5141-a6c7-318d3ca41c79,Merchant Utilities #080,utilities,IN,Jaipur,support@merchant080.synth.in,+919854398056,standard,17622935.85,6915.43,0.0156,0.0748,True,False
+ae6802dc-5a1b-54b1-8bfb-9ec203c8d28e,Merchant Saas #081,saas,IN,Chennai,support@merchant081.synth.in,+919881922443,standard,47546334.14,10414.42,0.023,0.0489,True,False
+e1a9aa0a-1c52-598c-a8b1-8635e0ed69e4,Merchant Digital Goods #082,digital_goods,IN,Hyderabad,support@merchant082.synth.in,+919880415568,standard,29859697.49,14711.56,0.0119,0.0654,True,False
+eec16486-94a7-59de-a671-e1fbfc0daab2,Merchant Digital Goods #083,digital_goods,IN,Chennai,support@merchant083.synth.in,+919881690398,standard,6372818.84,873.63,0.0095,0.0308,True,False
+3147c134-e9ab-5c7e-9e92-681ac97626e6,Merchant E-Commerce #084,e-commerce,IN,Jaipur,support@merchant084.synth.in,+919875884623,standard,5174252.96,381.53,0.0286,0.0683,True,False
+8efae586-acef-5b24-846a-d4616ef91bc6,Merchant Saas #085,saas,IN,Ahmedabad,support@merchant085.synth.in,+919843887075,standard,47056126.66,7270.39,0.0135,0.0879,True,False
+ee4b3442-6fa4-568a-b89c-523e983e9cd0,Merchant Gaming #086,gaming,IN,Kolkata,support@merchant086.synth.in,+919830364454,standard,7502419.34,8530.03,0.0194,0.0712,True,False
+e15fe66c-8140-5948-9bb8-5194a4ceb895,Merchant Saas #087,saas,IN,Bengaluru,support@merchant087.synth.in,+919891378577,high,29826535.93,9352.59,0.008,0.0759,True,False
+a7f22f15-6c73-509c-8e3a-d15182706cca,Merchant Food Delivery #088,food_delivery,IN,Ahmedabad,support@merchant088.synth.in,+919867556566,high,15303743.2,9391.2,0.0124,0.0653,True,False
+60f02668-4cf4-5e6d-a163-6fe62cb3fa77,Merchant Gaming #089,gaming,IN,Hyderabad,support@merchant089.synth.in,+919842194159,standard,8731986.74,1310.96,0.0116,0.0349,True,False
+3556fe80-0613-5341-9761-b088d33cd9d0,Merchant E-Commerce #090,e-commerce,IN,Kolkata,support@merchant090.synth.in,+919841068214,standard,14440839.24,4384.23,0.0198,0.0475,True,False
+e2b83b8d-37e2-5ec8-bd26-acb57fe74c75,Merchant Utilities #091,utilities,IN,Bengaluru,support@merchant091.synth.in,+919893893865,standard,29509989.98,12097.8,0.0281,0.0773,True,False
+02c06990-f524-5ab4-92fe-2d4832629e71,Merchant Digital Goods #092,digital_goods,IN,Kolkata,support@merchant092.synth.in,+919845652586,low,41340226.42,1256.87,0.0012,0.0087,True,False
+bf001239-90de-5e05-8254-afc730778c2d,Merchant Travel #093,travel,IN,Chennai,support@merchant093.synth.in,+919868942178,standard,6261465.23,10392.43,0.0256,0.0853,True,False
+fca15f4f-3c70-5f2c-aabd-5d504bec1230,Merchant Food Delivery #094,food_delivery,IN,Chennai,support@merchant094.synth.in,+919815350023,standard,44476673.32,11071.1,0.0173,0.0348,True,False
+ccc680ef-710a-57f0-b5a4-e26750cf5c3b,Merchant Saas #095,saas,IN,Mumbai,support@merchant095.synth.in,+919887201917,low,29376790.44,507.03,0.0048,0.0259,True,False
+bf4f6855-e2a7-5701-8b34-4e3ff9faed94,Merchant Saas #096,saas,IN,Surat,support@merchant096.synth.in,+919897444123,low,22139358.75,4316.72,0.0038,0.0168,True,False
+b36e7dbd-89fd-5765-97d2-35437cf867a4,Merchant Food Delivery #097,food_delivery,IN,Ahmedabad,support@merchant097.synth.in,+919853091709,high,33523168.8,12894.45,0.0168,0.0545,True,False
+18cb6de9-9e9e-53b9-9da6-4d59c6fa2207,Merchant Utilities #098,utilities,IN,Chennai,support@merchant098.synth.in,+919814925405,standard,22768554.13,4854.85,0.015,0.0756,True,False
+bf23a261-26ca-5d6e-9dac-14d50820e61a,Merchant Crypto Exchange #099,crypto_exchange,IN,Bengaluru,support@merchant099.synth.in,+919810154493,high,32900136.3,8230.39,0.0151,0.0609,True,False
+93d7bd47-b95e-5ed6-b0d4-b127f1a55e32,Merchant Digital Goods #100,digital_goods,IN,Jaipur,support@merchant100.synth.in,+919816927215,standard,10217734.01,8328.45,0.0239,0.0675,True,False

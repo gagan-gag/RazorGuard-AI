@@ -1,0 +1,92 @@
+{
+  "model_name": "RazorGuard XGBoost Risk Champion",
+  "model_version": "v1.0.0-xgb-champion",
+  "model_type": "xgboost_classifier",
+  "dataset_version": "synthetic_transactions_v1",
+  "dataset_disclaimer": "The model is evaluated on a temporally held-out synthetic dataset designed to simulate identifiable payment-risk behaviors. These results demonstrate system capability but should not be interpreted as production fraud-detection performance.",
+  "evaluation_timestamp": "2026-08-29T12:43:41.116128+00:00",
+  "dataset_size": 50000,
+  "train_samples": 35000,
+  "validation_samples": 7500,
+  "test_samples": 7500,
+  "feature_count": 19,
+  "feature_list": [
+    "amount",
+    "velocity_5m",
+    "velocity_1h",
+    "velocity_24h",
+    "amount_deviation",
+    "historical_amount_deviation",
+    "account_age",
+    "customer_age_days",
+    "historical_transaction_count",
+    "historical_risk_score",
+    "failed_payment_ratio",
+    "refund_ratio",
+    "chargeback_ratio",
+    "device_change",
+    "location_change",
+    "merchant_risk_weight",
+    "merchant_chargeback_rate",
+    "merchant_refund_rate",
+    "payment_method_risk_weight"
+  ],
+  "primary_model_metrics": {
+    "accuracy": 0.9990666666666667,
+    "precision": 0.9908088235294118,
+    "recall": 0.9963031423290203,
+    "f1_score": 0.9935483870967742,
+    "auc_roc": 0.9999822036597243,
+    "pr_auc": 0.9997697263496683,
+    "false_positive_rate": 0.0007184940364994971,
+    "false_negative_rate": 0.0036968576709796672,
+    "false_positives": 5,
+    "false_negatives": 2,
+    "false_positive_cost": 7447.39,
+    "avg_false_positive_amount": 1489.48,
+    "max_false_positive_amount": 2774.5,
+    "false_negative_exposure": 21888.93,
+    "true_positive_detected_value": 33851479.33,
+    "confusion_matrix": {
+      "true_negatives": 6954,
+      "false_positives": 5,
+      "false_negatives": 2,
+      "true_positives": 539
+    }
+  },
+  "baseline_model_metrics": {
+    "accuracy": 0.992,
+    "precision": 0.9083191850594228,
+    "recall": 0.988909426987061,
+    "f1_score": 0.9469026548672567,
+    "auc_roc": 0.999511795919007,
+    "pr_auc": 0.9937332396434542,
+    "false_positive_rate": 0.007759735594194568,
+    "false_negative_rate": 0.011090573012939002,
+    "false_positives": 54,
+    "false_negatives": 6,
+    "false_positive_cost": 458244.73,
+    "avg_false_positive_amount": 8486.01,
+    "max_false_positive_amount": 49704.34,
+    "false_negative_exposure": 98941.21,
+    "true_positive_detected_value": 33774427.05,
+    "confusion_matrix": {
+      "true_negatives": 6905,
+      "false_positives": 54,
+      "false_negatives": 6,
+      "true_positives": 535
+    }
+  },
+  "comparison": {
+    "roc_auc_lift": 0.0005,
+    "pr_auc_lift": 0.006,
+    "f1_lift": 0.0466,
+    "fp_cost_reduction": 450797.34
+  },
+  "hyperparameters": {
+    "n_estimators": 250,
+    "max_depth": 5,
+    "learning_rate": 0.05,
+    "scale_pos_weight": 13.373716632443532
+  }
+}

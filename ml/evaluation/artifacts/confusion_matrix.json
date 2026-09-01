@@ -1,0 +1,14 @@
+{
+  "primary_model": {
+    "true_negatives": 6954,
+    "false_positives": 5,
+    "false_negatives": 2,
+    "true_positives": 539
+  },
+  "baseline_model": {
+    "true_negatives": 6905,
+    "false_positives": 54,
+    "false_negatives": 6,
+    "true_positives": 535
+  }
+}
