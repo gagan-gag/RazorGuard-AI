@@ -1,6 +1,12 @@
 """
 RazorGuard AI — FastAPI Application Entrypoint
 "Intelligent Risk. Explainable Decisions."
+
+Milestone 1 changes (non-breaking):
+  - Version bumped to 2.0.0-m1.
+  - New realtime router included via api_router (no other route changes).
+  - New ORM models (RealtimeEvent, RealtimePrediction) registered via
+    app.models import — tables created by existing Base.metadata.create_all.
 """
 import os
 import sys
@@ -20,7 +26,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database.engine import engine
 from app.database.base import Base
-import app.models  # Ensures all models are registered with Base.metadata
+import app.models  # Ensures ALL models (including Milestone 1 additions) are registered
 from app.api import api_router
 
 
@@ -28,7 +34,8 @@ from app.api import api_router
 async def lifespan(app: FastAPI):
     """
     Application lifespan handler.
-    Auto-creates database tables on startup if they do not exist.
+    Auto-creates all database tables (including new realtime_* tables) on startup.
+    Existing tables are not affected — create_all is idempotent.
     """
     try:
         Base.metadata.create_all(bind=engine)
@@ -49,9 +56,12 @@ Targeting the **AI Risk Manager** track for the Razorpay AI Buildathon.
 ### Architecture Pipeline:
 `Transaction` ➔ `ML Risk Detection` ➔ `Risk Score` ➔ `Explainability` ➔ `AI Investigation` ➔ `Policy Engine` ➔ `Human Approval` ➔ `Simulated Action` ➔ `Audit Trail`
 
+### Milestone 1 — Real-Time:
+`Event Ingest` ➔ `Idempotency Check` ➔ `DB Persist` ➔ `WebSocket Broadcast`
+
 > **Note on Data Safety**: All customer and payment data handled by this API is synthetic defensive risk management data.
     """,
-    version="0.1.0",
+    version="2.0.0-m1",
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
@@ -70,7 +80,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include master API router
+# Include master API router (contains all existing + new realtime routes)
 app.include_router(api_router)
 
 
@@ -79,7 +89,9 @@ def root():
     return {
         "name": "RazorGuard AI",
         "tagline": "Intelligent Risk. Explainable Decisions.",
-        "version": "0.1.0",
+        "version": "2.0.0-m1",
         "docs": "/docs",
         "health": "/health",
+        "realtime_ws": "/api/realtime/ws",
+        "realtime_status": "/api/realtime/status",
     }
