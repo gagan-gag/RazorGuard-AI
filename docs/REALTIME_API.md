@@ -143,7 +143,50 @@ Retrieves recent alerts categorized as `HIGH` (score 61–80) or `CRITICAL` (sco
 
 ---
 
-### 1.5 Simulation Controls
+### 1.5 Dynamic Case & Investigation Resolver
+**`GET /api/risk/case/{case_id}`**
+
+Dynamically retrieves the full transaction context and 19-feature payload for any investigation case.
+Searches in priority order:
+1. Curated demo cases (`demo_critical`, `demo_high`, `demo_medium`, `demo_low`, `demo_legit_high_value`).
+2. Live real-time stream transactions (`realtime_events` & `realtime_predictions` by `transaction_id` or `event_id`).
+3. Historical database transactions (`transactions` table by `id` or `transaction_ref`).
+
+**Response (`200 OK`):**
+```json
+{
+  "id": "SIM-622A38ED29",
+  "name": "SIM-622A38ED29 (Real-Time velocity_burst)",
+  "description": "Live stream transaction (CARD) — velocity_burst",
+  "transaction_ref": "SIM-622A38ED29",
+  "payload": {
+    "amount": 29084.0,
+    "currency": "INR",
+    "payment_method": "card",
+    "merchant_category": "digital_goods",
+    "merchant_risk_tier": "high",
+    "velocity_5m": 12,
+    "amount_deviation": 4.86,
+    "device_change": true,
+    "location_change": true,
+    "country": "IN",
+    "city": "Mumbai"
+  },
+  "is_demo": false,
+  "source": "SIMULATION",
+  "scenario_name": "velocity_burst",
+  "pred_risk_score": 100,
+  "pred_risk_level": "CRITICAL"
+}
+```
+
+**`GET /api/risk/investigate/{case_id}`**
+
+Directly runs and returns the full AI investigation response (`AIInvestigationResponse`) for any case ID (synthesizes evidence, computes SHAP feature attributions, and checks deterministic policy chains).
+
+---
+
+### 1.6 Simulation Controls
 Allows dynamic, runtime control of the synthetic event stream generator without server restarts.
 
 - **`POST /api/realtime/simulation/start`**

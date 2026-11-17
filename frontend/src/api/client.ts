@@ -62,6 +62,9 @@ export const getTransactionRisk = (id: string): Promise<RiskPredictResponse> =>
 export const getDemoCases = (): Promise<DemoCasesResponse> =>
   request('/api/risk/demo-cases');
 
+export const getInvestigationCase = (caseId: string): Promise<any> =>
+  request(`/api/risk/case/${encodeURIComponent(caseId)}`);
+
 export const predictRisk = (payload: Record<string, unknown>): Promise<RiskPredictResponse> =>
   request('/api/risk/predict', { method: 'POST', body: JSON.stringify(payload) });
 

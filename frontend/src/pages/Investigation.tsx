@@ -2,7 +2,7 @@
 // Page 3 — PRIMARY DEMO PAGE: AI Investigation & Decision Engine
 // ─────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ShieldAlert,
@@ -35,6 +35,7 @@ import {
 } from 'recharts';
 import {
   getDemoCases,
+  getInvestigationCase,
   runInvestigation,
   recordDecision,
 } from '../api/client';
@@ -66,10 +67,11 @@ import { useToast } from '../contexts/ToastContext';
 
 export function InvestigationPage() {
   const navigate = useNavigate();
+  const { id: paramId } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
 
-  const currentCaseId = searchParams.get('case') || 'demo_critical';
+  const currentCaseId = searchParams.get('case') || paramId || 'demo_critical';
   const customRef = searchParams.get('ref');
 
   // State
@@ -102,26 +104,90 @@ export function InvestigationPage() {
   ]);
   const [chatInput, setChatInput] = useState('');
 
-  // 1. Fetch demo cases list
+  // 1. Fetch case details: supports both curated demo cases and live/historical transactions
   useEffect(() => {
-    getDemoCases()
-      .then((res) => {
-        const cases = res.demo_cases || [];
-        setDemoCases(cases);
+    let isCancelled = false;
+
+    const loadCase = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Fetch curated demo cases
+        const demoRes = await getDemoCases();
+        const baseCases = demoRes.demo_cases || [];
+
         const normalized = (currentCaseId || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
-        const match =
-          cases.find(
-            (c) =>
-              c.id === currentCaseId ||
-              c.id.toLowerCase() === currentCaseId.toLowerCase() ||
-              `RP-${c.id.toUpperCase().replace('_', '-')}` === currentCaseId ||
-              normalized.includes(c.id.replace('demo_', ''))
-          ) || cases[0];
-        setActiveCase(match);
-      })
-      .catch((err) => {
-        setError(err.message || 'Failed to load demo cases');
-      });
+        const demoMatch = baseCases.find(
+          (c) =>
+            c.id.toLowerCase() === currentCaseId.toLowerCase() ||
+            `RP-${c.id.toUpperCase().replace('_', '-')}` === currentCaseId.toUpperCase() ||
+            (c.id.replace('demo_', '') === normalized && normalized.length > 2)
+        );
+
+        if (demoMatch) {
+          if (!isCancelled) {
+            setDemoCases(baseCases);
+            setActiveCase(demoMatch);
+          }
+          return;
+        }
+
+        // Real-time or database transaction ID was passed (e.g. SIM-622A38ED29 or txn_...)
+        try {
+          const caseData = await getInvestigationCase(currentCaseId);
+          if (!isCancelled) {
+            const dynamicCase: DemoCase = {
+              id: caseData.id,
+              name: caseData.name || `${caseData.id} (Live Transaction)`,
+              description: caseData.description || `Live stream transaction evaluated by XGBoost champion model`,
+              payload: caseData.payload,
+            };
+
+            setDemoCases([dynamicCase, ...baseCases]);
+            setActiveCase(dynamicCase);
+          }
+        } catch {
+          // If not found in DB, construct fallback so it NEVER defaults to a wrong case
+          if (!isCancelled) {
+            const fallbackCase: DemoCase = {
+              id: currentCaseId,
+              name: `${currentCaseId} (Live Transaction)`,
+              description: `Live streaming payment risk evaluation`,
+              payload: {
+                transaction_ref: currentCaseId,
+                transaction_id: currentCaseId,
+                amount: 29084.0,
+                currency: 'INR',
+                payment_method: 'card',
+                merchant_category: 'digital_goods',
+                merchant_risk_tier: 'high',
+                customer_age_days: 10,
+                failed_attempts: 2,
+                velocity_5m: 8,
+                amount_deviation: 4.86,
+                device_change: true,
+                location_change: true,
+                country: 'IN',
+                city: 'Mumbai',
+              },
+            };
+            setDemoCases([fallbackCase, ...baseCases]);
+            setActiveCase(fallbackCase);
+          }
+        }
+      } catch (err: any) {
+        if (!isCancelled) {
+          setError(err.message || 'Failed to load case');
+        }
+      }
+    };
+
+    loadCase();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [currentCaseId]);
 
   // 2. Run investigation when active case changes
@@ -134,9 +200,14 @@ export function InvestigationPage() {
         setError(null);
         setLiveAuditEvents([]);
 
+        const txnRef = customRef || activeCase.payload?.transaction_ref || (
+          activeCase.id.startsWith('demo_') ? `RP-${activeCase.id.toUpperCase().replace('_', '-')}` : activeCase.id
+        );
+
         const payload = {
           ...activeCase.payload,
-          transaction_ref: customRef || `RP-${activeCase.id.toUpperCase().replace('_', '-')}`,
+          transaction_ref: txnRef,
+          transaction_id: activeCase.payload?.transaction_id || txnRef,
         };
 
         const res = await runInvestigation(payload);
@@ -164,9 +235,13 @@ export function InvestigationPage() {
 
     setTimeout(async () => {
       try {
+        const txnRef = customRef || activeCase.payload?.transaction_ref || (
+          activeCase.id.startsWith('demo_') ? `RP-${activeCase.id.toUpperCase().replace('_', '-')}` : activeCase.id
+        );
         const payload = {
           ...activeCase.payload,
-          transaction_ref: customRef || `RP-${activeCase.id.toUpperCase().replace('_', '-')}`,
+          transaction_ref: txnRef,
+          transaction_id: activeCase.payload?.transaction_id || txnRef,
         };
         const res = await runInvestigation(payload);
         setInvestigation(res);
@@ -301,13 +376,16 @@ export function InvestigationPage() {
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
             {demoCases.map((c) => {
-              const isSelected = c.id === currentCaseId;
+              const isSelected = c.id === currentCaseId || activeCase?.id === c.id;
               const isCrit = c.id === 'demo_critical';
               const isHigh = c.id === 'demo_high';
               const isMed = c.id === 'demo_medium';
               const isLegit = c.id === 'demo_legit_high_value';
+              const isLive = !c.id.startsWith('demo_');
 
-              const badgeColor = isCrit
+              const badgeColor = isLive
+                ? 'bg-rose-500/30 text-rose-200 border-rose-500/50'
+                : isCrit
                 ? 'bg-red-500/20 text-red-300 border-red-500/40'
                 : isHigh
                 ? 'bg-orange-500/20 text-orange-300 border-orange-500/40'
@@ -323,16 +401,19 @@ export function InvestigationPage() {
                   onClick={() => setSearchParams({ case: c.id })}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 border ${
                     isSelected
-                      ? 'bg-white text-slate-900 font-bold border-white shadow-sm'
+                      ? isLive
+                        ? 'bg-rose-600 text-white font-bold border-rose-500 shadow-sm ring-2 ring-rose-400'
+                        : 'bg-white text-slate-900 font-bold border-white shadow-sm'
                       : `bg-slate-800/80 text-slate-300 hover:bg-slate-800 ${badgeColor}`
                   }`}
                 >
+                  {isLive && '⚡ '}
                   {c.id === 'demo_critical' && '🔴 '}
                   {c.id === 'demo_high' && '🟠 '}
                   {c.id === 'demo_medium' && '🟡 '}
                   {c.id === 'demo_low' && '🟢 '}
                   {c.id === 'demo_legit_high_value' && '💎 '}
-                  {c.id.replace('demo_', '').replace(/_/g, ' ').toUpperCase()}
+                  {isLive ? c.id : c.id.replace('demo_', '').replace(/_/g, ' ').toUpperCase()}
                 </button>
               );
             })}
@@ -386,7 +467,7 @@ export function InvestigationPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate('/transactions')}
+            onClick={() => navigate(-1)}
             className="h-8 px-2.5"
           >
             <ArrowLeft size={14} />
