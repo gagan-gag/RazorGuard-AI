@@ -167,8 +167,8 @@ class TestEventIngestionHTTP:
         assert record is not None
         assert record.event_id == event_id
         assert record.is_duplicate is False
-        assert record.is_processed is False
-        assert record.processing_status == ProcessingStatus.RECEIVED.value
+        assert record.is_processed is True
+        assert record.processing_status == ProcessingStatus.SCORED.value
 
     def test_ingest_strips_device_id_from_storage(self, client, db_session):
         event_id = str(uuid.uuid4())

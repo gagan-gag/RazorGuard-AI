@@ -1,9 +1,47 @@
-# 🛡️ RazorGuard AI
+# 🛡️ RazorGuard AI 2.0 — Real-Time Payment Risk Intelligence Platform
 
 > **"Intelligent Risk. Explainable Decisions. Human Governance."**  
-> *AI-Powered Transaction Risk Management, SHAP Explainability & Human-in-the-Loop Policy Governance Platform*
+> *Production-Grade Real-Time Payment Risk Intelligence, Sub-30ms XGBoost Inference, SHAP Attribution, WebSocket Streaming & Human-in-the-Loop Policy Governance*
 
 Built for the **Razorpay AI Buildathon — AI Risk Manager Track**.
+
+---
+
+## 🚀 What's New in RazorGuard AI 2.0 (Real-Time Upgrade)
+
+RazorGuard AI has evolved from an offline batch-scoring system into a high-throughput, **sub-30ms real-time payment risk intelligence platform**:
+
+* **Dual Real-Time Event Ingestion**:
+  1. **Continuous Synthetic Simulation Stream**: Configurable multi-scenario generator (0.1–20 TPS) simulating velocity bursts, location hopping, and high-value anomalies.
+  2. **Razorpay Test Mode Webhook Gateway (`/api/webhook/razorpay`)**: Cryptographic HMAC-SHA256 signature verification, paise-to-INR normalization, and zero-duplicate delivery tracking.
+* **Online Feature Engine (`OnlineFeatureStore`)**:
+  - Sub-8ms sliding window velocities ($5\text{m}$, $1\text{h}$, $24\text{h}$) and customer amount deviations.
+  - Mathematical parity with offline `RiskFeaturePipeline.transform()`.
+  - Privacy-preserving keyed HMAC-SHA256 telemetry hashing (`TELEMETRY_HMAC_SALT`).
+* **Sub-30ms ML Risk Inference & SHAP Explainability**:
+  - Serialized XGBoost champion model evaluating the canonical 19-feature vector.
+  - Point-in-time SHAP factor attributions explaining every risk score.
+  - Strict boundary calibration: `0–30` (LOW), `31–60` (MEDIUM), `61–80` (HIGH), `81–100` (CRITICAL).
+* **Enterprise Multi-Client WebSocket Infrastructure (`/api/realtime/ws`)**:
+  - Async-locked connection registry, 30-second heartbeats, non-blocking broadcast snapshotting.
+  - Automatic reconnection with exponential backoff on frontend.
+* **Live React 19 Monitoring Dashboard (`/realtime` - `LiveMonitor.tsx`)**:
+  - Streaming transaction feed without page refresh.
+  - Real-time KPIs, Recharts risk distribution, and interactive simulation controls.
+  - Instant high-risk alert drawer with 1-click routing to human investigation workflows.
+* **Two-Tier Idempotency & Defensive Security**:
+  - Application pre-insert check + database `IntegrityError` race catch guarantees zero duplicate processing or broadcasts.
+  - Mandatory human approval gate for sensitive simulated enforcement.
+
+---
+
+## 📚 Real-Time Documentation Index
+- [Architecture & System Design](file:///d:/PROJECTS/RazorGuard%20AI/docs/REALTIME_ARCHITECTURE.md)
+- [REST & WebSocket API Reference](file:///d:/PROJECTS/RazorGuard%20AI/docs/REALTIME_API.md)
+- [Setup & Local Execution Guide](file:///d:/PROJECTS/RazorGuard%20AI/docs/REALTIME_SETUP.md)
+- [Razorpay Test Mode Integration Manual](file:///d:/PROJECTS/RazorGuard%20AI/docs/RAZORPAY_TEST_MODE.md)
+- [Testing & Parity Verification Report](file:///d:/PROJECTS/RazorGuard%20AI/docs/REALTIME_TESTING.md)
+- [Architectural Boundaries & Limitations](file:///d:/PROJECTS/RazorGuard%20AI/docs/REALTIME_LIMITATIONS.md)
 
 ---
 
@@ -270,23 +308,35 @@ npm run dev
 
 ## 🧪 Automated Testing
 
-Run the full 32-test backend verification suite:
+Run the full 117-test backend verification suite:
 ```bash
-pytest -v
+# Windows PowerShell:
+$env:PYTHONPATH="backend;."
+python -m pytest backend/tests/ -v
+
+# Linux/macOS:
+PYTHONPATH="backend:." pytest backend/tests/ -v
 ```
 
-**Test Suite Coverage (32/32 Passing)**:
-* `test_data_gen.py`: Merchant, customer, and 50k synthetic transaction generation
-* `test_db.py`: Full lifecycle persistence, foreign key relationships, audit log linking
-* `test_feature_pipeline.py`: 19-feature extraction, column ordering, ratio edge-cases
-* `test_health.py`: Root and health check endpoints
-* `test_ml_inference.py`: Model singleton, SHAP TreeExplainer, exact tier boundaries (0-30 LOW, 31-60 MED, 61-80 HIGH, 81-100 CRIT)
-* `test_risk_api.py`: `/api/risk/predict`, `/api/transactions/{id}/risk`, demo cases, metrics
-* `test_transactions.py`: Transaction creation, pagination, merchant analytics
+**Test Suite Coverage (117/117 Passing)**:
+* `test_realtime_events.py` (70 tests): Pydantic event schemas, sanitization, REST ingestion, duplicate suppression, WS manager, broadcast locking.
+* `test_realtime_pipeline.py` (15 tests): Online feature store, sliding window velocity (5m, 1h, 24h), anti-leakage temporal ordering, ML scoring, generator controls, Razorpay HMAC webhooks.
+* `test_ml_inference.py` (15 tests): Model singleton, SHAP TreeExplainer, exact tier boundaries (0-30 LOW, 31-60 MED, 61-80 HIGH, 81-100 CRIT).
+* `test_transactions.py` (4 tests): Transaction creation, pagination, merchant analytics.
+* `test_feature_pipeline.py` (3 tests): 19-feature extraction, column ordering, ratio edge-cases.
+* `test_risk_api.py` (3 tests): `/api/risk/predict`, `/api/transactions/{id}/risk`, demo cases, metrics.
+* `test_data_gen.py` (3 tests): Merchant, customer, and 50k synthetic transaction generation.
+* `test_db.py` (2 tests): Full lifecycle persistence, foreign key relationships, audit log linking.
+* `test_health.py` (2 tests): Root and health check endpoints.
 
 Verify frontend production TypeScript build:
 ```bash
 npm --prefix frontend run build
+```
+
+Run real-time latency & throughput benchmarks:
+```bash
+python scripts/measure_realtime_performance.py
 ```
 
 ---

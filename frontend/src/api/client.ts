@@ -102,3 +102,45 @@ export const getAuditLogs = (params: AuditLogsParams = {}): Promise<PaginatedAud
   if (params.transaction_id) q.set('transaction_id', params.transaction_id);
   return request(`/api/audit-logs?${q.toString()}`);
 };
+
+// ── Real-Time Pipeline ─────────────────────────────────────────
+import type {
+  RealtimeStatusResponse,
+  RealtimeTransactionItem,
+  RealtimeAlertItem,
+  SimulationStatusResponse,
+} from './types';
+
+export const getRealtimeStatus = (): Promise<RealtimeStatusResponse> =>
+  request('/api/realtime/status');
+
+export const getRealtimeTransactions = (params: { page?: number; page_size?: number; source?: string; risk_level?: string } = {}): Promise<{ total: number; page: number; page_size: number; items: RealtimeTransactionItem[] }> => {
+  const q = new URLSearchParams();
+  if (params.page) q.set('page', String(params.page));
+  if (params.page_size) q.set('page_size', String(params.page_size));
+  if (params.source) q.set('source', params.source);
+  if (params.risk_level) q.set('risk_level', params.risk_level);
+  return request(`/api/realtime/transactions?${q.toString()}`);
+};
+
+export const getRealtimeAlerts = (limit = 20): Promise<{ total: number; items: RealtimeAlertItem[] }> =>
+  request(`/api/realtime/alerts?limit=${limit}`);
+
+export const startSimulation = (config?: { rate_tps?: number; scenario?: string }): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/start', { method: 'POST', body: JSON.stringify(config || {}) });
+
+export const stopSimulation = (): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/stop', { method: 'POST' });
+
+export const pauseSimulation = (): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/pause', { method: 'POST' });
+
+export const resumeSimulation = (): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/resume', { method: 'POST' });
+
+export const configureSimulation = (config: { rate_tps?: number; scenario?: string }): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/config', { method: 'POST', body: JSON.stringify(config) });
+
+export const getSimulationStatus = (): Promise<SimulationStatusResponse> =>
+  request('/api/realtime/simulation/status');
+

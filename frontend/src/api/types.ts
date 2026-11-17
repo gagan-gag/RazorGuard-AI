@@ -291,3 +291,93 @@ export interface HumanDecisionResponse {
 }
 
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface RealtimeTransactionItem {
+  event_id: string;
+  transaction_id: string;
+  source: string;
+  is_synthetic: boolean;
+  scenario_name?: string;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  merchant_category: string;
+  country?: string;
+  event_timestamp: string;
+  received_at: string;
+  processing_status: string;
+  prediction?: {
+    risk_score: number;
+    risk_level: RiskLevel;
+    probability: number;
+    confidence: number;
+    requires_investigation: boolean;
+    auto_declined: boolean;
+    top_factors: RiskFactor[];
+    explanation: string;
+    latency_ms?: number;
+    scored_at?: string;
+  };
+}
+
+export interface RealtimeAlertItem {
+  alert_id?: string;
+  event_id: string;
+  transaction_id: string;
+  risk_score: number;
+  risk_level: RiskLevel;
+  amount: number;
+  currency: string;
+  explanation: string;
+  primary_driver?: string;
+  evidence?: Array<{ title: string; severity: string; observation: string }>;
+  timestamp?: string;
+  scored_at?: string;
+  source?: string;
+}
+
+export interface SimulationStatusResponse {
+  is_running: boolean;
+  is_paused: boolean;
+  current_rate_tps: number;
+  current_scenario: string;
+  total_generated: number;
+  events_by_tier: {
+    LOW: number;
+    MEDIUM: number;
+    HIGH: number;
+    CRITICAL: number;
+  };
+  uptime_seconds: number;
+  available_scenarios: Record<string, string>;
+}
+
+export interface RealtimeStatusResponse {
+  websocket: {
+    connected_clients: number;
+    endpoint: string;
+  };
+  pipeline: {
+    total_events_received: number;
+    events_processed: number;
+    events_failed: number;
+    events_last_60s: number;
+    tps_current: number;
+  };
+  latencies: {
+    avg_feature_ms: number;
+    avg_inference_ms: number;
+    avg_total_ms: number;
+  };
+  risk_distribution: {
+    low: number;
+    medium: number;
+    high: number;
+    critical: number;
+    total: number;
+  };
+  simulation: SimulationStatusResponse;
+  server_time: string;
+  version: string;
+}
+

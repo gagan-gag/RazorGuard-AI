@@ -30,6 +30,8 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-razorguard}:${POSTGRES_PASSWORD:-razorguard_secret}@postgres:5432/${POSTGRES_DB:-razorguard_db}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-razorguard_test_webhook_secret_2026}
+      TELEMETRY_HMAC_SALT: ${TELEMETRY_HMAC_SALT:-razorguard_telemetry_secure_salt_2026}
     ports:
       - "${APP_PORT:-8000}:8000"
     depends_on:
@@ -37,6 +39,8 @@ services:
         condition: service_healthy
     volumes:
       - ./backend:/app
+      - ./ml:/ml
+      - ./ml:/app/ml
       - ./data:/app/data
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 

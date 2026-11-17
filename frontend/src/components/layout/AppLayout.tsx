@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
+  Activity,
   ArrowLeftRight,
   ShieldAlert,
   Store,
@@ -40,6 +41,7 @@ export function AppLayout() {
 
   const navItems = [
     { name: 'Risk Overview', path: '/', icon: LayoutDashboard, exact: true },
+    { name: 'Live Monitor', path: '/realtime', icon: Activity, badge: 'LIVE' },
     { name: 'Transactions', path: '/transactions', icon: ArrowLeftRight },
     { name: 'Investigation', path: '/investigations', icon: ShieldAlert },
     { name: 'Merchant Risk', path: '/merchants', icon: Store },
@@ -109,6 +111,11 @@ export function AppLayout() {
                     )}
                   />
                   <span>{item.name}</span>
+                  {item.badge && (
+                    <span className="text-[9px] bg-emerald-500 text-white font-bold px-1.5 py-0.5 rounded-full tracking-wider animate-pulse ml-1">
+                      {item.badge}
+                    </span>
+                  )}
                 </div>
                 {isActive && <ChevronRight size={14} className="text-white/60" />}
               </NavLink>

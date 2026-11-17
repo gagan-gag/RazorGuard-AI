@@ -7,6 +7,7 @@ import { ToastProvider } from './contexts/ToastContext';
 import { AppLayout } from './components/layout/AppLayout';
 
 import { RiskOverviewPage } from './pages/RiskOverview';
+import { LiveMonitorPage } from './pages/LiveMonitor';
 import { TransactionsPage } from './pages/Transactions';
 import { InvestigationPage } from './pages/Investigation';
 import { MerchantsPage } from './pages/Merchants';
@@ -20,6 +21,7 @@ export function App() {
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/" element={<RiskOverviewPage />} />
+            <Route path="/realtime" element={<LiveMonitorPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/investigations" element={<InvestigationPage />} />
             <Route path="/investigations/:id" element={<InvestigationPage />} />
