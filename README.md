@@ -29,6 +29,10 @@ RazorGuard AI has evolved from an offline batch-scoring system into a high-throu
   - Streaming transaction feed without page refresh.
   - Real-time KPIs, Recharts risk distribution, and interactive simulation controls.
   - Instant high-risk alert drawer with 1-click routing to human investigation workflows.
+* **Dynamic Case Investigation Engine (`/investigations?case={id}`)**:
+  - Seamless 1-click investigation linking from any live transaction in the stream or alert drawer.
+  - Automatically queries the case context from `realtime_events` / `realtime_predictions` or database transactions.
+  - Runs the full 7-step risk intelligence lifecycle on the exact transaction telemetry: evaluates the XGBoost champion model, computes specific SHAP feature attributions, extracts grounded evidence items, checks deterministic policy rules, and routes to the human decision gate.
 * **Two-Tier Idempotency & Defensive Security**:
   - Application pre-insert check + database `IntegrityError` race catch guarantees zero duplicate processing or broadcasts.
   - Mandatory human approval gate for sensitive simulated enforcement.

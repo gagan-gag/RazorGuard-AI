@@ -87,6 +87,7 @@ class EventProcessor:
                 "currency": prediction_result["currency"],
                 "payment_method": prediction_result["payment_method"],
                 "merchant_category": prediction_result["merchant_category"],
+                "country": event.payload.country,
                 "risk_score": prediction_result["risk_score"],
                 "risk_level": prediction_result["risk_level"],
                 "probability": prediction_result["probability"],
@@ -94,9 +95,12 @@ class EventProcessor:
                 "requires_investigation": prediction_result["requires_investigation"],
                 "auto_declined": prediction_result["auto_declined"],
                 "top_factors": prediction_result["top_factors"],
+                "explanation": prediction_result["explanation"],
                 "latencies": prediction_result["latencies"],
                 "scored_at": prediction_result["scored_at"],
                 "source": prediction_result["source"],
+                "is_synthetic": event.is_synthetic,
+                "scenario_name": event.scenario_name,
             }
             await manager.broadcast(
                 WSMessage(event_type=WSEventType.TRANSACTION_SCORED, data=scored_data)

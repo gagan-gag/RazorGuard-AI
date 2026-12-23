@@ -6,6 +6,7 @@ Provides:
   - GET  /api/risk/demo-cases: Pre-packaged demo cases (LOW, MEDIUM, HIGH, CRITICAL, Legit High-Value).
 """
 
+import json
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
@@ -18,6 +19,8 @@ from app.models.risk_score import RiskScore
 from app.models.model_version import ModelVersion
 from app.models.audit_log import AuditLog
 from app.models.merchant import Merchant
+from app.models.realtime_event import RealtimeEvent
+from app.models.realtime_prediction import RealtimePrediction
 from app.schemas.schemas import (
     RiskPredictRequest,
     RiskPredictResponse,
@@ -341,6 +344,153 @@ def list_demo_cases():
     for interactive risk exploration and testing.
     """
     return {"demo_cases": DEMO_CASES}
+
+
+@router.get("/risk/case/{case_id}")
+def get_investigation_case(case_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """
+    Get full transaction context and payload for an investigation case by ID or reference.
+    Searches:
+      1. Pre-configured demo cases (demo_low, demo_critical, etc.)
+      2. RealtimeEvent table (live synthetic/webhook events by transaction_id or event_id)
+      3. Transaction table (standard/batch transactions by id or transaction_ref)
+    """
+    clean_id = case_id.strip()
+
+    # 1. Check Demo Cases
+    for c in DEMO_CASES:
+        if (
+            c["id"].lower() == clean_id.lower()
+            or f"RP-{c['id'].upper().replace('_', '-')}" == clean_id.upper()
+            or c["id"].replace("demo_", "").lower() == clean_id.lower().replace("demo_", "")
+        ):
+            return {
+                "id": c["id"],
+                "name": c["name"],
+                "description": c["description"],
+                "transaction_ref": f"RP-{c['id'].upper().replace('_', '-')}",
+                "payload": c["payload"],
+                "is_demo": True,
+                "source": "DEMO",
+            }
+
+    # 2. Check RealtimeEvent Table
+    rt_event = (
+        db.query(RealtimeEvent)
+        .filter(
+            (RealtimeEvent.transaction_id == clean_id)
+            | (RealtimeEvent.event_id == clean_id)
+            | (RealtimeEvent.id == clean_id)
+        )
+        .first()
+    )
+    if rt_event:
+        try:
+            payload_dict = json.loads(rt_event.payload_json) if rt_event.payload_json else {}
+        except Exception:
+            payload_dict = {}
+
+        payload_dict["transaction_ref"] = rt_event.transaction_id
+        payload_dict["transaction_id"] = rt_event.transaction_id
+
+        pred = (
+            db.query(RealtimePrediction)
+            .filter(RealtimePrediction.event_id == rt_event.event_id)
+            .first()
+        )
+
+        tier = pred.risk_level if pred else "CRITICAL"
+        score = pred.risk_score if pred else 90
+
+        return {
+            "id": rt_event.transaction_id,
+            "name": f"{rt_event.transaction_id} (Real-Time {rt_event.scenario_name or rt_event.source})",
+            "description": f"Live stream transaction ({payload_dict.get('payment_method', 'card').upper()}) — {rt_event.scenario_name or 'realtime'}",
+            "transaction_ref": rt_event.transaction_id,
+            "payload": payload_dict,
+            "is_demo": False,
+            "source": rt_event.source,
+            "scenario_name": rt_event.scenario_name,
+            "pred_risk_score": score,
+            "pred_risk_level": tier,
+            "pred_explanation": pred.explanation if pred else None,
+        }
+
+    # 3. Check Standard Transaction Table
+    txn = (
+        db.query(Transaction)
+        .filter(
+            (Transaction.id == clean_id)
+            | (Transaction.transaction_ref == clean_id)
+        )
+        .first()
+    )
+    if txn:
+        txn_payload = {
+            "amount": txn.amount,
+            "currency": txn.currency or "INR",
+            "payment_method": txn.payment_method,
+            "merchant_category": txn.merchant_category or "e-commerce",
+            "merchant_risk_tier": "standard",
+            "customer_age_days": txn.customer_age_days or 30,
+            "account_age": txn.account_age or 30,
+            "previous_transaction_count": txn.previous_transaction_count or 0,
+            "previous_transaction_amount": txn.previous_transaction_amount or 0.0,
+            "historical_transaction_count": txn.previous_transaction_count or 0,
+            "historical_risk_score": txn.historical_risk_score or 0.05,
+            "refund_count": txn.refund_count or 0,
+            "chargeback_count": txn.chargeback_count or 0,
+            "failed_attempts": txn.failed_attempts or 0,
+            "velocity_5m": txn.velocity_5m or 0,
+            "velocity_1h": txn.velocity_1h or 0,
+            "velocity_24h": txn.velocity_24h or 1,
+            "device_change": bool(txn.device_change),
+            "location_change": bool(txn.location_change),
+            "amount_deviation": txn.amount_deviation or 0.0,
+            "country": txn.country or "IN",
+            "city": txn.city or "Mumbai",
+            "transaction_ref": txn.transaction_ref,
+            "transaction_id": txn.id,
+        }
+
+        r_score = (
+            db.query(RiskScore)
+            .filter(RiskScore.transaction_id == txn.id)
+            .first()
+        )
+
+        return {
+            "id": txn.transaction_ref or txn.id,
+            "name": f"{txn.transaction_ref} (Historical Batch)",
+            "description": f"Transaction recorded in database ({txn.payment_method.upper()})",
+            "transaction_ref": txn.transaction_ref,
+            "payload": txn_payload,
+            "is_demo": False,
+            "source": "DATABASE",
+            "pred_risk_score": int(r_score.risk_score * 100) if (r_score and r_score.risk_score is not None) else None,
+            "pred_risk_level": r_score.risk_level.upper() if (r_score and r_score.risk_level) else None,
+        }
+
+    # Not found in any source: return 404
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Transaction or case with ID '{clean_id}' was not found in demo cases, realtime events, or database.",
+    )
+
+
+@router.get("/risk/investigate/{case_id}", response_model=AIInvestigationResponse)
+def get_ai_investigation_for_case(case_id: str, db: Session = Depends(get_db)):
+    """
+    Directly run and return the full AI investigation response for any case ID
+    (demo case, realtime event transaction_id, or database transaction_ref).
+    """
+    case_data = get_investigation_case(case_id, db)
+    req = RiskPredictRequest(**case_data["payload"])
+    if not req.transaction_ref:
+        req.transaction_ref = case_data.get("transaction_ref") or case_id
+    if not req.transaction_id:
+        req.transaction_id = case_data.get("id") or case_id
+    return run_ai_investigation(req, db)
 
 
 @router.get("/risk/overview", response_model=RiskOverviewResponse)

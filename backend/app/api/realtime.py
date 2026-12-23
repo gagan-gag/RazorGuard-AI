@@ -15,6 +15,7 @@ POST /api/realtime/simulation/resume    Resume synthetic generation
 POST /api/realtime/simulation/config    Reconfigure rate (TPS) or scenario
 GET  /api/realtime/simulation/status    Get simulation status and metrics
 """
+import asyncio
 import json
 import logging
 import uuid
@@ -136,46 +137,48 @@ async def ingest_event(
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.post("/simulation/start")
-def start_simulation(
+async def start_simulation(
     req: Optional[SimulationConfigRequest] = None,
 ) -> Dict[str, Any]:
     """Start synthetic continuous transaction stream."""
     generator = TransactionGenerator.get_instance()
     rate = req.rate_tps if req else None
     scenario = req.scenario if req else None
-    return generator.start(rate_tps=rate, scenario=scenario)
+    loop = asyncio.get_running_loop()
+    return generator.start(rate_tps=rate, scenario=scenario, loop=loop)
 
 
 @router.post("/simulation/stop")
-def stop_simulation() -> Dict[str, Any]:
+async def stop_simulation() -> Dict[str, Any]:
     """Stop synthetic continuous transaction stream."""
     generator = TransactionGenerator.get_instance()
     return generator.stop()
 
 
 @router.post("/simulation/pause")
-def pause_simulation() -> Dict[str, Any]:
+async def pause_simulation() -> Dict[str, Any]:
     """Pause synthetic continuous transaction stream."""
     generator = TransactionGenerator.get_instance()
     return generator.pause()
 
 
 @router.post("/simulation/resume")
-def resume_simulation() -> Dict[str, Any]:
+async def resume_simulation() -> Dict[str, Any]:
     """Resume synthetic continuous transaction stream."""
     generator = TransactionGenerator.get_instance()
     return generator.resume()
 
 
 @router.post("/simulation/config")
-def configure_simulation(req: SimulationConfigRequest) -> Dict[str, Any]:
+@router.post("/simulation/configure")
+async def configure_simulation(req: SimulationConfigRequest) -> Dict[str, Any]:
     """Update simulation rate (TPS) or scenario."""
     generator = TransactionGenerator.get_instance()
     return generator.configure(rate_tps=req.rate_tps, scenario=req.scenario)
 
 
 @router.get("/simulation/status")
-def get_simulation_status() -> Dict[str, Any]:
+async def get_simulation_status() -> Dict[str, Any]:
     """Get live simulation telemetry."""
     generator = TransactionGenerator.get_instance()
     return generator.get_status()

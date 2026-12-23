@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────
-// RazorGuard AI — Live Transaction Risk Monitor (Real-Time)
+// RazorGuard AI 2.0 — Live Transaction Risk Monitor
+// Fully interactive real-time dashboard
 // ─────────────────────────────────────────────────────────────
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -16,14 +17,13 @@ import {
   Gauge,
   Wifi,
   WifiOff,
-  Filter,
   ArrowUpRight,
-  Sparkles,
   ChevronRight,
   Database,
-  Sliders,
   CheckCircle2,
-  XCircle,
+  TrendingUp,
+  RefreshCw,
+  X,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -34,427 +34,712 @@ import {
   Tooltip,
   Cell,
 } from 'recharts';
-import { useRealtimeWebSocket } from '../hooks/useRealtimeWebSocket';
-import {
-  getRealtimeStatus,
-  getRealtimeTransactions,
-  startSimulation,
-  stopSimulation,
-  pauseSimulation,
-  resumeSimulation,
-  configureSimulation,
-} from '../api/client';
-import type { RealtimeStatusResponse, RealtimeTransactionItem } from '../api/types';
-import { formatCurrency, formatNumber, formatDateTime, riskColors } from '../lib/utils';
-import { Card, RiskBadge, Button, Skeleton } from '../components/ui';
 
-export function LiveMonitorPage() {
-  const navigate = useNavigate();
-  const {
-    status: wsStatus,
-    transactions: liveTxns,
-    alerts: liveAlerts,
-    investigations: liveInvs,
-    clientCount,
-    recentTPS,
-    clearTransactions,
-  } = useRealtimeWebSocket();
+// ── Types ─────────────────────────────────────────────────────
+type WSStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
-  const [dbStatus, setDbStatus] = useState<RealtimeStatusResponse | null>(null);
-  const [selectedTxn, setSelectedTxn] = useState<RealtimeTransactionItem | null>(null);
-  const [scenario, setScenario] = useState<string>('mixed');
-  const [rateTps, setRateTps] = useState<number>(1.0);
-  const [isSimRunning, setIsSimRunning] = useState<boolean>(false);
-  const [isSimPaused, setIsSimPaused] = useState<boolean>(false);
-  const [simLoading, setSimLoading] = useState<boolean>(false);
+interface TopFactor {
+  feature?: string;
+  explanation?: string;
+  direction?: 'increases_risk' | 'decreases_risk';
+  contribution_points?: number;
+}
 
-  // Poll backend status periodically for durable DB counts and latencies
-  useEffect(() => {
-    const fetchStatus = () => {
-      getRealtimeStatus()
-        .then((res) => {
-          setDbStatus(res);
-          if (res.simulation) {
-            setIsSimRunning(res.simulation.is_running);
-            setIsSimPaused(res.simulation.is_paused);
-            setScenario(res.simulation.current_scenario || 'mixed');
-            setRateTps(res.simulation.current_rate_tps || 1.0);
-          }
-        })
-        .catch((err) => console.warn('Failed to load realtime status', err));
+interface LiveTransaction {
+  event_id: string;
+  transaction_id: string;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  merchant_category: string;
+  country: string;
+  risk_score: number;
+  risk_level: RiskLevel;
+  explanation: string;
+  top_factors: TopFactor[];
+  latency_ms: number;
+  scored_at: string;
+  source: string;
+  is_synthetic?: boolean;
+  scenario_name?: string;
+  requires_investigation?: boolean;
+}
+
+interface LiveAlert {
+  alert_id: string;
+  event_id: string;
+  transaction_id: string;
+  risk_score: number;
+  risk_level: RiskLevel;
+  amount: number;
+  currency: string;
+  explanation: string;
+  primary_driver: string;
+  timestamp: string;
+}
+
+interface StatusData {
+  pipeline?: { total_events_received?: number; tps_current?: number };
+  latencies?: { avg_total_ms?: number; avg_feature_ms?: number; avg_inference_ms?: number };
+  risk_distribution?: { low?: number; medium?: number; high?: number; critical?: number };
+  simulation?: { is_running?: boolean; is_paused?: boolean; current_scenario?: string; current_rate_tps?: number };
+  websocket?: { connected_clients?: number };
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+const RISK_COLOR: Record<RiskLevel, { bg: string; text: string; border: string; badge: string }> = {
+  LOW:      { bg: 'bg-emerald-50',  text: 'text-emerald-800', border: 'border-emerald-200', badge: 'bg-emerald-100 text-emerald-800' },
+  MEDIUM:   { bg: 'bg-yellow-50',   text: 'text-yellow-800',  border: 'border-yellow-200',  badge: 'bg-yellow-100 text-yellow-800' },
+  HIGH:     { bg: 'bg-orange-50',   text: 'text-orange-800',  border: 'border-orange-200',  badge: 'bg-orange-100 text-orange-800' },
+  CRITICAL: { bg: 'bg-rose-50',     text: 'text-rose-800',    border: 'border-rose-200',    badge: 'bg-rose-100 text-rose-800' },
+};
+
+const SCENARIOS = [
+  { value: 'mixed',                label: 'Mixed Blend',           desc: '85% low, 10% med, 5% high/crit' },
+  { value: 'normal',               label: 'Normal Daily',          desc: 'Routine LOW risk purchases' },
+  { value: 'suspicious_high_value',label: 'High-Value Anomaly',    desc: 'CRITICAL risk transactions' },
+  { value: 'velocity_burst',       label: 'Velocity Burst',        desc: 'Rapid surge storm — HIGH' },
+  { value: 'auth_failure_storm',   label: 'Auth Failure Storm',    desc: 'Repeated failures — HIGH' },
+  { value: 'location_hop',         label: 'Geo Hop',               desc: 'International jump — HIGH' },
+  { value: 'legit_high_value',     label: 'Legit Corporate',       desc: 'False-positive demo — LOW' },
+];
+
+const TPS_PRESETS = [0.5, 1, 2, 5, 10];
+
+function fmt(n: number) {
+  if (n >= 1_00_000) return `₹${(n / 1_00_000).toFixed(1)}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(1)}K`;
+  return `₹${n.toFixed(0)}`;
+}
+
+function RiskBadge({ level, score }: { level: RiskLevel; score?: number }) {
+  const c = RISK_COLOR[level] || RISK_COLOR.LOW;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${c.badge}`}>
+      {level}
+      {score !== undefined && <span className="font-mono opacity-70">·{score}</span>}
+    </span>
+  );
+}
+
+// ── WebSocket Hook ─────────────────────────────────────────────
+function useWS() {
+  const [wsStatus, setWsStatus] = useState<WSStatus>('connecting');
+  const [transactions, setTransactions] = useState<LiveTransaction[]>([]);
+  const [alerts, setAlerts] = useState<LiveAlert[]>([]);
+  const [clientCount, setClientCount] = useState(1);
+  const [recentTPS, setRecentTPS] = useState(0);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const backoff = useRef(1500);
+  const seen = useRef<Set<string>>(new Set());
+  const tpsWindow = useRef<number[]>([]);
+
+  const connect = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) return;
+    setWsStatus(backoff.current > 1500 ? 'reconnecting' : 'connecting');
+
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${window.location.host}/api/realtime/ws`);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      setWsStatus('connected');
+      backoff.current = 1500;
+      if (pingInterval.current) clearInterval(pingInterval.current);
+      pingInterval.current = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+      }, 25000);
     };
 
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 4000);
-    return () => clearInterval(interval);
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const { event_type, data } = msg;
+
+        if (event_type === 'system.status') {
+          if (data?.connected_clients) setClientCount(Number(data.connected_clients));
+          return;
+        }
+
+        if (event_type === 'transaction.scored') {
+          const id = String(data.event_id || msg.event_id);
+          if (seen.current.has(id)) return;
+          seen.current.add(id);
+
+          const now = Date.now();
+          tpsWindow.current = [...tpsWindow.current.filter(t => now - t < 5000), now];
+          setRecentTPS(Number((tpsWindow.current.length / 5).toFixed(1)));
+
+          const txn: LiveTransaction = {
+            event_id: id,
+            transaction_id: data.transaction_id || `RT-${id.slice(0, 8)}`,
+            amount: Number(data.amount || 0),
+            currency: data.currency || 'INR',
+            payment_method: data.payment_method || 'upi',
+            merchant_category: data.merchant_category || 'e-commerce',
+            country: data.country || 'IN',
+            risk_score: Number(data.risk_score || 0),
+            risk_level: (data.risk_level as RiskLevel) || 'LOW',
+            explanation: data.explanation || '',
+            top_factors: data.top_factors || [],
+            latency_ms: data.latencies?.total_ms || 0,
+            scored_at: data.scored_at || msg.timestamp,
+            source: data.source || 'SIMULATION',
+            is_synthetic: data.is_synthetic,
+            scenario_name: data.scenario_name,
+            requires_investigation: data.requires_investigation,
+          };
+          setTransactions(prev => [txn, ...prev.slice(0, 149)]);
+        }
+
+        if (event_type === 'transaction.alert') {
+          setAlerts(prev => [data as LiveAlert, ...prev.slice(0, 49)]);
+        }
+      } catch { /* ignore parse errors */ }
+    };
+
+    ws.onclose = () => {
+      setWsStatus('disconnected');
+      if (pingInterval.current) clearInterval(pingInterval.current);
+      const delay = Math.min(backoff.current * 1.5, 15000);
+      backoff.current = delay;
+      reconnTimeout.current = setTimeout(connect, delay);
+    };
+
+    ws.onerror = () => ws.close();
   }, []);
 
-  // Simulation handlers
-  const handleStartSim = async () => {
-    setSimLoading(true);
+  useEffect(() => {
+    connect();
+
+    // Hydrate existing recent transactions from DB on initial load
+    fetch('/api/realtime/transactions?page_size=30')
+      .then(res => res.json())
+      .then(data => {
+        if (data.items && data.items.length > 0) {
+          const loaded: LiveTransaction[] = data.items.map((item: any) => ({
+            event_id: item.event_id,
+            transaction_id: item.transaction_id,
+            amount: item.amount,
+            currency: item.currency || 'INR',
+            payment_method: item.payment_method || 'upi',
+            merchant_category: item.merchant_category || 'e-commerce',
+            country: item.country || 'IN',
+            risk_score: item.prediction?.risk_score || 0,
+            risk_level: (item.prediction?.risk_level as RiskLevel) || 'LOW',
+            explanation: item.prediction?.explanation || '',
+            top_factors: item.prediction?.top_factors || [],
+            latency_ms: item.prediction?.latency_ms || 0,
+            scored_at: item.received_at || item.event_timestamp || new Date().toISOString(),
+            source: item.source || 'DATABASE',
+            is_synthetic: item.is_synthetic,
+            scenario_name: item.scenario_name,
+            requires_investigation: item.prediction?.requires_investigation,
+          }));
+          setTransactions(prev => {
+            if (prev.length === 0) {
+              loaded.forEach(t => seen.current.add(t.event_id));
+              return loaded;
+            }
+            return prev;
+          });
+        }
+      })
+      .catch(() => {});
+
+    // Hydrate recent alerts
+    fetch('/api/realtime/alerts?limit=10')
+      .then(res => res.json())
+      .then(data => {
+        if (data.items && data.items.length > 0) {
+          const loadedAlerts: LiveAlert[] = data.items.map((a: any) => ({
+            alert_id: `ALT-${a.event_id.slice(0, 8).toUpperCase()}`,
+            event_id: a.event_id,
+            transaction_id: a.transaction_id,
+            risk_score: a.risk_score,
+            risk_level: (a.risk_level as RiskLevel) || 'HIGH',
+            amount: a.amount || 0,
+            currency: a.currency || 'INR',
+            explanation: a.explanation || '',
+            primary_driver: a.top_factors?.[0]?.explanation || 'High risk pattern',
+            timestamp: a.scored_at || new Date().toISOString(),
+          }));
+          setAlerts(prev => (prev.length === 0 ? loadedAlerts : prev));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      wsRef.current?.close();
+      if (reconnTimeout.current) clearTimeout(reconnTimeout.current);
+      if (pingInterval.current) clearInterval(pingInterval.current);
+    };
+  }, [connect]);
+
+  const clear = () => { setTransactions([]); seen.current.clear(); };
+
+  return { wsStatus, transactions, alerts, clientCount, recentTPS, clear };
+}
+
+// ── Main Page ─────────────────────────────────────────────────
+export function LiveMonitorPage() {
+  const navigate = useNavigate();
+  const { wsStatus, transactions, alerts, clientCount, recentTPS, clear } = useWS();
+
+  // ── Simulation State ───────────────────────────────────────
+  const [scenario, setScenario] = useState('mixed');
+  const [tps, setTps] = useState(1.0);
+  const [isRunning, setIsRunning] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [dbStatus, setDbStatus] = useState<StatusData | null>(null);
+  const [selected, setSelected] = useState<LiveTransaction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // ── API helpers ────────────────────────────────────────────
+  const api = async (path: string, method = 'GET', body?: object) => {
+    const res = await fetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`${res.status}: ${txt}`);
+    }
+    return res.json();
+  };
+
+  // ── Poll status every 3 s ──────────────────────────────────
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const s = await api('/api/realtime/status');
+        setDbStatus(s);
+        if (s.simulation) {
+          setIsRunning(!!s.simulation.is_running);
+          setIsPaused(!!s.simulation.is_paused);
+          if (s.simulation.current_scenario) setScenario(s.simulation.current_scenario);
+          if (s.simulation.current_rate_tps) setTps(s.simulation.current_rate_tps);
+        }
+      } catch { /* silent */ }
+    };
+    poll();
+    const id = setInterval(poll, 3000);
+    return () => clearInterval(id);
+  }, []);
+
+  // ── Simulation controls ────────────────────────────────────
+  const start = async () => {
+    setLoading(true); setError(null);
     try {
-      const res = await startSimulation({ rate_tps: rateTps, scenario });
-      setIsSimRunning(res.is_running);
-      setIsSimPaused(res.is_paused);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSimLoading(false);
-    }
+      await api('/api/realtime/simulation/start', 'POST', { rate_tps: tps, scenario });
+      setIsRunning(true); setIsPaused(false);
+    } catch (e: any) { setError(e.message); }
+    finally { setLoading(false); }
   };
 
-  const handleStopSim = async () => {
-    setSimLoading(true);
+  const stop = async () => {
+    setLoading(true); setError(null);
     try {
-      const res = await stopSimulation();
-      setIsSimRunning(res.is_running);
-      setIsSimPaused(res.is_paused);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSimLoading(false);
-    }
+      await api('/api/realtime/simulation/stop', 'POST');
+      setIsRunning(false); setIsPaused(false);
+    } catch (e: any) { setError(e.message); }
+    finally { setLoading(false); }
   };
 
-  const handlePauseResumeSim = async () => {
-    setSimLoading(true);
+  const togglePause = async () => {
+    setLoading(true); setError(null);
     try {
-      if (isSimPaused) {
-        const res = await resumeSimulation();
-        setIsSimPaused(res.is_paused);
-      } else {
-        const res = await pauseSimulation();
-        setIsSimPaused(res.is_paused);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSimLoading(false);
-    }
+      const path = isPaused ? '/api/realtime/simulation/resume' : '/api/realtime/simulation/pause';
+      await api(path, 'POST');
+      setIsPaused(p => !p);
+    } catch (e: any) { setError(e.message); }
+    finally { setLoading(false); }
   };
 
-  const handleScenarioChange = async (newScenario: string) => {
-    setScenario(newScenario);
-    if (isSimRunning) {
-      await configureSimulation({ scenario: newScenario, rate_tps: rateTps });
-    }
+  const applyConfig = async (newTps: number, newScenario: string) => {
+    if (!isRunning) return;
+    try {
+      await api('/api/realtime/simulation/config', 'POST', { rate_tps: newTps, scenario: newScenario });
+    } catch { /* silent — user will see updated state on next poll */ }
   };
 
-  const handleRateChange = async (newRate: number) => {
-    setRateTps(newRate);
-    if (isSimRunning) {
-      await configureSimulation({ rate_tps: newRate, scenario });
-    }
+  const handleTpsChange = (val: number) => {
+    setTps(val);
+    applyConfig(val, scenario);
   };
 
-  // Derive distribution counters (merging live events with DB totals)
-  const distLow = (dbStatus?.risk_distribution.low || 0) + liveTxns.filter((t) => t.prediction?.risk_level === 'LOW').length;
-  const distMed = (dbStatus?.risk_distribution.medium || 0) + liveTxns.filter((t) => t.prediction?.risk_level === 'MEDIUM').length;
-  const distHigh = (dbStatus?.risk_distribution.high || 0) + liveTxns.filter((t) => t.prediction?.risk_level === 'HIGH').length;
-  const distCrit = (dbStatus?.risk_distribution.critical || 0) + liveTxns.filter((t) => t.prediction?.risk_level === 'CRITICAL').length;
-  const distTotal = Math.max(1, distLow + distMed + distHigh + distCrit);
+  const handleScenarioChange = (val: string) => {
+    setScenario(val);
+    applyConfig(tps, val);
+  };
 
-  const riskChartData = [
-    { name: 'LOW', count: distLow, color: '#10B981' },
-    { name: 'MED', count: distMed, color: '#F59E0B' },
-    { name: 'HIGH', count: distHigh, color: '#F97316' },
-    { name: 'CRIT', count: distCrit, color: '#EF4444' },
+  // ── Derived chart data ─────────────────────────────────────
+  const low  = (dbStatus?.risk_distribution?.low  || 0) + transactions.filter(t => t.risk_level === 'LOW').length;
+  const med  = (dbStatus?.risk_distribution?.medium || 0) + transactions.filter(t => t.risk_level === 'MEDIUM').length;
+  const high = (dbStatus?.risk_distribution?.high || 0) + transactions.filter(t => t.risk_level === 'HIGH').length;
+  const crit = (dbStatus?.risk_distribution?.critical || 0) + transactions.filter(t => t.risk_level === 'CRITICAL').length;
+  const total = Math.max(1, low + med + high + crit);
+
+  const chartData = [
+    { name: 'LOW',  count: low,  color: '#10B981', pct: ((low / total) * 100).toFixed(0) },
+    { name: 'MED',  count: med,  color: '#F59E0B', pct: ((med / total) * 100).toFixed(0) },
+    { name: 'HIGH', count: high, color: '#F97316', pct: ((high / total) * 100).toFixed(0) },
+    { name: 'CRIT', count: crit, color: '#EF4444', pct: ((crit / total) * 100).toFixed(0) },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* ── Top Header & Status Banner ──────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Live Transaction Risk Monitor</h1>
-            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Live Ingestion
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Real-time feature engineering & XGBoost TreeExplainer scoring over WebSocket
-          </p>
-        </div>
+  const dbTotal   = dbStatus?.pipeline?.total_events_received || 0;
+  const avgMs     = dbStatus?.latencies?.avg_total_ms || 0;
+  const featMs    = dbStatus?.latencies?.avg_feature_ms || 0;
+  const inferMs   = dbStatus?.latencies?.avg_inference_ms || 0;
+  const alertCount = transactions.filter(t => t.risk_level === 'HIGH' || t.risk_level === 'CRITICAL').length
+                   + (dbStatus?.risk_distribution?.high || 0)
+                   + (dbStatus?.risk_distribution?.critical || 0);
 
-        {/* WebSocket Connection Pill */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
-            {wsStatus === 'connected' ? (
-              <>
-                <Wifi size={14} className="text-emerald-600 animate-pulse" />
-                <span className="text-slate-700">WS Live</span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-mono">
-                  {clientCount} client{clientCount > 1 ? 's' : ''}
-                </span>
-              </>
-            ) : wsStatus === 'reconnecting' ? (
-              <>
-                <Clock size={14} className="text-amber-500 animate-spin" />
-                <span className="text-amber-700">Reconnecting...</span>
-              </>
-            ) : (
-              <>
-                <WifiOff size={14} className="text-rose-500" />
-                <span className="text-rose-700">Disconnected</span>
-              </>
+  const simBadgeClass = isRunning
+    ? isPaused
+      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse'
+    : 'bg-slate-700 text-slate-400 border border-slate-600';
+
+  return (
+    <div className="space-y-5">
+
+      {/* ── Error banner ──────────────────────────────────── */}
+      {error && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-700">
+          <span>⚠ {error}</span>
+          <button onClick={() => setError(null)} className="text-rose-400 hover:text-rose-700"><X size={14}/></button>
+        </div>
+      )}
+
+      {/* ── Header ────────────────────────────────────────── */}
+      <div className="flex items-center justify-between flex-wrap gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-bold text-slate-900">Live Transaction Risk Monitor</h1>
+            {wsStatus === 'connected' && (
+              <span className="flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                LIVE
+              </span>
             )}
           </div>
-
-          <Button variant="outline" size="sm" onClick={clearTransactions}>
-            <RotateCcw size={13} />
-            <span>Clear Feed</span>
-          </Button>
+          <p className="text-xs text-slate-500 mt-0.5">Sub-30ms XGBoost scoring · SHAP explainability · Multi-client WebSocket</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {/* WS status pill */}
+          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium ${
+            wsStatus === 'connected'    ? 'bg-emerald-50 border-emerald-200 text-emerald-700' :
+            wsStatus === 'reconnecting' ? 'bg-amber-50 border-amber-200 text-amber-700' :
+                                          'bg-rose-50 border-rose-200 text-rose-700'
+          }`}>
+            {wsStatus === 'connected'    ? <Wifi size={13} className="animate-pulse" /> :
+             wsStatus === 'reconnecting' ? <RefreshCw size={13} className="animate-spin" /> :
+                                           <WifiOff size={13} />}
+            {wsStatus === 'connected' ? `WS Live · ${clientCount} client${clientCount > 1 ? 's' : ''}` :
+             wsStatus === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}
+          </div>
+          <button
+            onClick={clear}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 hover:bg-slate-50 transition-colors"
+          >
+            <RotateCcw size={12} /> Clear
+          </button>
         </div>
       </div>
 
-      {/* ── Simulation Control Panel ─────────────────────────── */}
-      <Card padding="md" className="bg-slate-900 text-white border-slate-800 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* ── Simulation Control Panel ──────────────────────── */}
+      <div className="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-sm space-y-4">
+        {/* Top row: label + status + action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400">
-              <Zap size={18} />
+            <div className="w-8 h-8 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center">
+              <Zap size={16} className="text-blue-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold tracking-tight text-white">Continuous Event Simulation</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-bold ${isSimRunning ? (isSimPaused ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse') : 'bg-slate-800 text-slate-400'}`}>
-                  {isSimRunning ? (isSimPaused ? 'PAUSED' : 'STREAMING') : 'STOPPED'}
+                <span className="text-sm font-semibold text-white">Continuous Event Simulation</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold ${simBadgeClass}`}>
+                  {isRunning ? (isPaused ? 'PAUSED' : 'STREAMING') : 'STOPPED'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Feeds synthetic transactions through exact online feature calculation and XGBoost inference
-              </p>
+              <p className="text-[11px] text-slate-400">Synthetic transactions → online features → XGBoost → WebSocket broadcast</p>
             </div>
           </div>
 
-          {/* Controls */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Scenario dropdown */}
-            <div className="flex items-center gap-2 bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs">
-              <span className="text-slate-400 text-[11px] font-medium">Scenario:</span>
-              <select
-                value={scenario}
-                onChange={(e) => handleScenarioChange(e.target.value)}
-                className="bg-transparent text-white font-medium focus:outline-none cursor-pointer"
+          {/* Action buttons */}
+          <div className="flex items-center gap-2">
+            {!isRunning ? (
+              <button
+                onClick={start}
+                disabled={loading || wsStatus !== 'connected'}
+                className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
               >
-                <option value="mixed" className="bg-slate-900">Mixed Production Blend</option>
-                <option value="normal" className="bg-slate-900">Routine Daily Purchases (LOW)</option>
-                <option value="suspicious_high_value" className="bg-slate-900">High-Value Crypto & Geo-Hop (CRITICAL)</option>
-                <option value="velocity_burst" className="bg-slate-900">Velocity Surge Storm (HIGH)</option>
-                <option value="auth_failure_storm" className="bg-slate-900">Authorization Retries (HIGH)</option>
-                <option value="location_hop" className="bg-slate-900">International Geo Jump (HIGH)</option>
-                <option value="legit_high_value" className="bg-slate-900">Legit Corporate High-Value (LOW)</option>
-              </select>
-            </div>
-
-            {/* Rate TPS selector */}
-            <div className="flex items-center gap-2 bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs">
-              <span className="text-slate-400 text-[11px] font-medium">Speed:</span>
-              <select
-                value={rateTps}
-                onChange={(e) => handleRateChange(Number(e.target.value))}
-                className="bg-transparent text-white font-medium focus:outline-none cursor-pointer"
-              >
-                <option value="0.5" className="bg-slate-900">0.5 TPS (Slow)</option>
-                <option value="1.0" className="bg-slate-900">1.0 TPS (Normal)</option>
-                <option value="2.0" className="bg-slate-900">2.0 TPS (Fast)</option>
-                <option value="5.0" className="bg-slate-900">5.0 TPS (Surge)</option>
-              </select>
-            </div>
-
-            {/* Action Buttons */}
-            {!isSimRunning ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleStartSim}
-                loading={simLoading}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
-              >
-                <Play size={13} className="fill-current" />
-                <span>Start Stream</span>
-              </Button>
+                {loading ? <RefreshCw size={14} className="animate-spin" /> : <Play size={14} className="fill-current" />}
+                Start Stream
+              </button>
             ) : (
               <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handlePauseResumeSim}
-                  loading={simLoading}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 text-xs"
+                <button
+                  onClick={togglePause}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-200 text-sm font-medium rounded-lg transition-colors border border-slate-600"
                 >
-                  {isSimPaused ? <Play size={13} className="fill-current text-emerald-400" /> : <Pause size={13} className="text-amber-400" />}
-                  <span>{isSimPaused ? 'Resume' : 'Pause'}</span>
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={handleStopSim}
-                  loading={simLoading}
-                  className="bg-rose-600 hover:bg-rose-500 text-xs font-semibold"
+                  {isPaused
+                    ? <><Play size={13} className="text-emerald-400 fill-current" /> Resume</>
+                    : <><Pause size={13} className="text-amber-400" /> Pause</>}
+                </button>
+                <button
+                  onClick={stop}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
                 >
-                  <Square size={13} className="fill-current" />
-                  <span>Stop</span>
-                </Button>
+                  <Square size={13} className="fill-current" /> Stop
+                </button>
               </>
             )}
           </div>
         </div>
-      </Card>
 
-      {/* ── Key Metrics Cards ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Scored Events */}
-        <Card padding="md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Events Processed</span>
-            <Database size={16} className="text-blue-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">
-              {formatNumber((dbStatus?.pipeline.total_events_received || 0) + liveTxns.length)}
-            </span>
-            <span className="text-[11px] text-emerald-600 font-medium">100% scored</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">Durable records in realtime_predictions</p>
-        </Card>
+        {/* Controls row: scenario + TPS slider */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-800">
 
-        {/* Ingestion Rate TPS */}
-        <Card padding="md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Throughput Rate</span>
-            <Activity size={16} className="text-emerald-600" />
+          {/* Scenario Selector */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Scenario</label>
+            <div className="grid grid-cols-1 gap-1.5">
+              <select
+                value={scenario}
+                onChange={e => handleScenarioChange(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              >
+                {SCENARIOS.map(s => (
+                  <option key={s.value} value={s.value} className="bg-slate-900">
+                    {s.label} — {s.desc}
+                  </option>
+                ))}
+              </select>
+              <div className="flex flex-wrap gap-1.5">
+                {SCENARIOS.slice(0, 4).map(s => (
+                  <button
+                    key={s.value}
+                    onClick={() => handleScenarioChange(s.value)}
+                    className={`text-[10px] px-2 py-1 rounded-md font-medium border transition-colors ${
+                      scenario === s.value
+                        ? 'bg-blue-600 text-white border-blue-500'
+                        : 'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-500 hover:text-slate-200'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">{recentTPS || (dbStatus?.pipeline.tps_current || 0)}</span>
-            <span className="text-xs text-slate-500 font-mono">TPS</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">Rolling 5-second sliding calculation</p>
-        </Card>
 
-        {/* Latency Metric */}
-        <Card padding="md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg Latency</span>
-            <Gauge size={16} className="text-indigo-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-900">
-              {dbStatus?.latencies.avg_total_ms || 4.8}
-            </span>
-            <span className="text-xs text-slate-500 font-mono">ms</span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Feat: {dbStatus?.latencies.avg_feature_ms || 0.8}ms | Infer: {dbStatus?.latencies.avg_inference_ms || 4.0}ms
-          </p>
-        </Card>
+          {/* TPS Slider */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Speed — Transactions / Second</label>
+              <span className="text-lg font-bold font-mono text-white">
+                {tps.toFixed(1)} <span className="text-xs text-slate-400">TPS</span>
+              </span>
+            </div>
 
-        {/* High Risk Alerts */}
-        <Card padding="md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Critical Alerts</span>
-            <ShieldAlert size={16} className="text-rose-600" />
+            {/* Range slider */}
+            <input
+              type="range"
+              min="0.5"
+              max="10"
+              step="0.5"
+              value={tps}
+              onChange={e => handleTpsChange(Number(e.target.value))}
+              className="w-full h-2 rounded-full appearance-none cursor-pointer accent-blue-500"
+              style={{ background: `linear-gradient(to right, #3B82F6 ${((tps - 0.5) / 9.5) * 100}%, #334155 ${((tps - 0.5) / 9.5) * 100}%)` }}
+            />
+            <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+              <span>0.5 Slow</span>
+              <span>2.5</span>
+              <span>5.0</span>
+              <span>7.5</span>
+              <span>10 Fast</span>
+            </div>
+
+            {/* Quick presets */}
+            <div className="flex gap-1.5 pt-1">
+              {TPS_PRESETS.map(p => (
+                <button
+                  key={p}
+                  onClick={() => handleTpsChange(p)}
+                  className={`flex-1 text-[10px] py-1 rounded-md font-mono font-bold border transition-colors ${
+                    tps === p
+                      ? 'bg-blue-600 text-white border-blue-500'
+                      : 'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-500 hover:text-white'
+                  }`}
+                >
+                  {p}×
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-rose-600">
-              {distHigh + distCrit}
-            </span>
-            <span className="text-[11px] text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-medium border border-rose-100">
-              {(((distHigh + distCrit) / distTotal) * 100).toFixed(1)}% rate
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1">Requires human investigator review</p>
-        </Card>
+        </div>
       </div>
 
-      {/* ── Main 2-Column Realtime Layout ──────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Live Transaction Feed (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
+      {/* ── KPI Cards ──────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Events Processed</span>
+            <Database size={15} className="text-blue-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold text-slate-900">{(dbTotal + transactions.length).toLocaleString()}</span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">DB + live WebSocket events</p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Live TPS</span>
+            <Activity size={15} className="text-emerald-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold text-slate-900">{recentTPS}</span>
+            <span className="text-xs text-slate-400 font-mono">/ sec</span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">5-second rolling window</p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Latency</span>
+            <Gauge size={15} className="text-indigo-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold text-slate-900">{avgMs > 0 ? avgMs.toFixed(1) : '—'}</span>
+            <span className="text-xs text-slate-400 font-mono">ms</span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">
+            {featMs > 0 ? `Feat: ${featMs}ms · Infer: ${inferMs}ms` : 'Start simulation to measure'}
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">High-Risk Alerts</span>
+            <ShieldAlert size={15} className="text-rose-500" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold text-rose-600">{alertCount}</span>
+            <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-100">
+              {total > 1 ? (((high + crit) / total) * 100).toFixed(1) : '0.0'}%
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">HIGH + CRITICAL tier</p>
+        </div>
+      </div>
+
+      {/* ── Main 2-Column Layout ───────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        {/* ── Left: Live Feed (7 cols) ──────────────────────── */}
+        <div className="lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Live Transaction Feed</h2>
               <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-mono font-semibold">
-                {liveTxns.length} events
+                {transactions.length}
               </span>
             </div>
-            <span className="text-[11px] text-slate-400">Updates live without refresh</span>
+            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <TrendingUp size={11} /> Updates live · no refresh needed
+            </span>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-            {liveTxns.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                  <Activity size={20} className="animate-pulse" />
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            {transactions.length === 0 ? (
+              /* Empty state */
+              <div className="py-16 px-8 text-center">
+                <div className="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+                  <Activity size={22} className={isRunning && !isPaused ? 'animate-pulse' : ''} />
                 </div>
-                <h3 className="text-sm font-semibold text-slate-700">Waiting for live transactions...</h3>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                  Click <strong className="text-slate-600">Start Stream</strong> above to initiate synthetic transaction simulation, or dispatch test webhooks.
-                </p>
-                <Button variant="primary" size="sm" onClick={handleStartSim} className="mt-4">
-                  <Play size={13} className="fill-current" />
-                  <span>Start Simulation</span>
-                </Button>
+                {wsStatus !== 'connected' ? (
+                  <>
+                    <h3 className="text-sm font-semibold text-slate-700">WebSocket not connected</h3>
+                    <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
+                      Make sure the backend is running on port 8000.
+                      Current status: <strong>{wsStatus}</strong>
+                    </p>
+                  </>
+                ) : isRunning && !isPaused ? (
+                  <>
+                    <h3 className="text-sm font-semibold text-slate-700">Simulation running — waiting for first event…</h3>
+                    <p className="text-xs text-slate-400 mt-1">
+                      At {tps} TPS, the first event should appear in ~{Math.ceil(1 / tps)}s
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-sm font-semibold text-slate-700">Start the simulation to see live transactions</h3>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                      Choose a scenario and speed above, then click <strong>Start Stream</strong>.
+                    </p>
+                    <button
+                      onClick={start}
+                      disabled={loading || wsStatus !== 'connected'}
+                      className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
+                    >
+                      <Play size={14} className="fill-current" /> Start Simulation
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 max-h-[560px] overflow-y-auto">
-                {liveTxns.map((txn) => {
-                  const tier = txn.prediction?.risk_level || 'LOW';
-                  const score = txn.prediction?.risk_score || 0;
-                  const isSelected = selectedTxn?.event_id === txn.event_id;
-
+              <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+                {transactions.map(txn => {
+                  const c = RISK_COLOR[txn.risk_level] || RISK_COLOR.LOW;
+                  const isActive = selected?.event_id === txn.event_id;
                   return (
                     <div
                       key={txn.event_id}
-                      onClick={() => setSelectedTxn(txn)}
-                      className={`p-3.5 flex items-center justify-between hover:bg-slate-50/80 cursor-pointer transition-colors ${
-                        isSelected ? 'bg-blue-50/60 border-l-4 border-l-[#1E3A5F]' : ''
-                      } ${tier === 'CRITICAL' ? 'bg-rose-50/30' : tier === 'HIGH' ? 'bg-amber-50/30' : ''}`}
+                      onClick={() => setSelected(isActive ? null : txn)}
+                      className={`flex items-center justify-between gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-slate-50 ${
+                        isActive ? 'bg-blue-50 border-l-4 border-l-blue-600' : ''
+                      } ${txn.risk_level === 'CRITICAL' ? 'bg-rose-50/40' : txn.risk_level === 'HIGH' ? 'bg-orange-50/30' : ''}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold font-mono ${
-                            tier === 'CRITICAL'
-                              ? 'bg-rose-100 text-rose-700'
-                              : tier === 'HIGH'
-                              ? 'bg-amber-100 text-amber-800'
-                              : tier === 'MEDIUM'
-                              ? 'bg-yellow-100 text-yellow-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {score}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-slate-900 font-mono">
-                              {txn.transaction_id}
-                            </span>
-                            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded uppercase font-medium">
-                              {txn.payment_method}
-                            </span>
-                            <span className="text-[10px] text-slate-400 capitalize">
-                              {txn.merchant_category.replace('_', ' ')}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs">
-                            {txn.prediction?.explanation || 'Awaiting ML scoring explanation'}
-                          </p>
-                        </div>
+                      {/* Score circle */}
+                      <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-xs font-bold font-mono border ${c.bg} ${c.text} ${c.border}`}>
+                        {txn.risk_score}
                       </div>
 
-                      <div className="text-right">
-                        <div className="text-xs font-bold text-slate-900">
-                          {formatCurrency(txn.amount)}
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-slate-900 font-mono truncate">{txn.transaction_id}</span>
+                          <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded uppercase font-semibold">{txn.payment_method}</span>
+                          <span className="text-[10px] text-slate-400 capitalize">{txn.merchant_category.replace(/_/g, ' ')}</span>
+                          {txn.country !== 'IN' && (
+                            <span className="text-[10px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded font-semibold">{txn.country}</span>
+                          )}
                         </div>
-                        <div className="flex items-center justify-end gap-1.5 mt-0.5">
-                          <RiskBadge level={tier} size="sm" />
-                          {txn.prediction?.latency_ms && (
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              {txn.prediction.latency_ms}ms
-                            </span>
+                        <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {txn.explanation || 'Scored by XGBoost champion model'}
+                        </p>
+                      </div>
+
+                      {/* Amount + badge */}
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold text-slate-900">{fmt(txn.amount)}</div>
+                        <div className="mt-0.5 flex items-center justify-end gap-1">
+                          <RiskBadge level={txn.risk_level} />
+                          {txn.latency_ms > 0 && (
+                            <span className="text-[10px] text-slate-400 font-mono">{txn.latency_ms.toFixed(0)}ms</span>
                           )}
                         </div>
                       </div>
@@ -465,139 +750,173 @@ export function LiveMonitorPage() {
             )}
           </div>
 
-          {/* Selected Transaction Detail Drawer */}
-          {selectedTxn && selectedTxn.prediction && (
-            <Card padding="md" className="border-blue-200 bg-blue-50/20">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900 font-mono">{selectedTxn.transaction_id}</span>
-                  <RiskBadge level={selectedTxn.prediction.risk_level} size="sm" />
-                  <span className="text-xs text-slate-500">Score {selectedTxn.prediction.risk_score}/100</span>
+          {/* Selected Transaction Detail */}
+          {selected && (
+            <div className="bg-white border-2 border-blue-200 rounded-xl p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold font-mono text-slate-900">{selected.transaction_id}</span>
+                  <RiskBadge level={selected.risk_level} score={selected.risk_score} />
+                  <span className="text-xs text-slate-500">{fmt(selected.amount)}</span>
+                  <span className="text-xs text-slate-400 uppercase font-mono">{selected.payment_method}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => navigate(`/investigations?case=${selectedTxn.transaction_id}`)}
+                  <button
+                    onClick={() => navigate(`/investigations?case=${selected.transaction_id}`)}
+                    className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg transition-colors"
                   >
-                    <span>Investigate</span>
-                    <ArrowUpRight size={13} />
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedTxn(null)}>
-                    ✕
-                  </Button>
+                    Investigate <ArrowUpRight size={12} />
+                  </button>
+                  <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-700 p-1">
+                    <X size={14} />
+                  </button>
                 </div>
               </div>
 
-              <div className="mt-3 space-y-2 text-xs">
-                <p className="text-slate-700 font-medium">{selectedTxn.prediction.explanation}</p>
-                <div className="pt-2">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Top SHAP Feature Drivers:</span>
-                  <div className="mt-1.5 space-y-1">
-                    {selectedTxn.prediction.top_factors.map((f, i) => (
-                      <div key={i} className="flex items-center justify-between bg-white p-2 rounded border border-slate-200">
-                        <span className="text-slate-700">{f.explanation}</span>
-                        <span className={`font-mono font-semibold ${f.direction === 'increases_risk' ? 'text-rose-600' : 'text-emerald-600'}`}>
-                          {f.direction === 'increases_risk' ? `+${Math.abs(f.contribution_points)}` : `-${Math.abs(f.contribution_points)}`} pts
+              {selected.explanation && (
+                <p className="text-xs text-slate-700 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+                  {selected.explanation}
+                </p>
+              )}
+
+              {selected.top_factors.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">SHAP Feature Drivers</p>
+                  <div className="space-y-1.5">
+                    {selected.top_factors.slice(0, 5).map((f, i) => (
+                      <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                        <span className="text-slate-700">{f.explanation || f.feature || `Factor ${i + 1}`}</span>
+                        <span className={`font-mono font-bold ${f.direction === 'increases_risk' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                          {f.direction === 'increases_risk' ? '+' : '-'}{Math.abs(f.contribution_points || 0).toFixed(1)} pts
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
-              </div>
-            </Card>
+              )}
+            </div>
           )}
         </div>
 
-        {/* Right Column: Live Anomaly Alerts & Investigations (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Risk Tier Live Distribution */}
+        {/* ── Right: Risk Chart + Alerts (5 cols) ──────────── */}
+        <div className="lg:col-span-5 space-y-5">
+
+          {/* Risk Distribution Chart */}
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2">
               <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Live Risk Distribution</h2>
-              <span className="text-xs text-slate-400">{distTotal} evaluated</span>
+              <span className="text-xs text-slate-400">{(low + med + high + crit).toLocaleString()} evaluated</span>
             </div>
-            <Card padding="md">
-              <div className="h-32 w-full">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+              <div className="h-36">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={riskChartData} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                  <BarChart data={chartData} layout="vertical" margin={{ top: 2, right: 40, left: 4, bottom: 2 }}>
                     <XAxis type="number" hide />
-                    <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} textAnchor="start" dx={-10} tick={{ fontSize: 11, fontWeight: 600, fill: '#475569' }} />
-                    <Tooltip cursor={{ fill: '#F1F5F9' }} content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-slate-900 text-white text-xs px-2.5 py-1.5 rounded shadow">
-                            <span className="font-bold">{d.name}:</span> {d.count} ({((d.count / distTotal) * 100).toFixed(1)}%)
+                    <YAxis
+                      dataKey="name"
+                      type="category"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 11, fontWeight: 700, fill: '#475569' }}
+                      width={34}
+                    />
+                    <Tooltip
+                      cursor={{ fill: '#F8FAFC' }}
+                      content={({ active, payload }) =>
+                        active && payload?.length ? (
+                          <div className="bg-slate-900 text-white text-xs px-3 py-2 rounded-lg shadow-lg">
+                            <span className="font-bold">{payload[0].payload.name}:</span>{' '}
+                            {payload[0].payload.count} ({payload[0].payload.pct}%)
                           </div>
-                        );
+                        ) : null
                       }
-                      return null;
-                    }} />
-                    <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                      {riskChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
+                    />
+                    <Bar dataKey="count" radius={[0, 5, 5, 0]}>
+                      {chartData.map((entry, i) => (
+                        <Cell key={i} fill={entry.color} />
                       ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </Card>
-          </div>
-
-          {/* Critical & High Anomaly Alert Stream */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-rose-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle size={15} />
-                  <span>High-Risk Intercept Stream</span>
-                </h2>
-                <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold font-mono">
-                  {liveAlerts.length}
-                </span>
+              {/* Legend row */}
+              <div className="flex justify-around mt-2 pt-2 border-t border-slate-100">
+                {chartData.map(d => (
+                  <div key={d.name} className="text-center">
+                    <div className="text-base font-bold" style={{ color: d.color }}>{d.count}</div>
+                    <div className="text-[10px] text-slate-400 font-semibold">{d.name}</div>
+                  </div>
+                ))}
               </div>
             </div>
+          </div>
 
-            <div className="space-y-3 max-h-[380px] overflow-y-auto">
-              {liveAlerts.length === 0 ? (
-                <Card padding="md" className="text-center py-8 bg-slate-50/60">
-                  <CheckCircle2 size={24} className="text-emerald-500 mx-auto mb-2" />
+          {/* High-Risk Alert Stream */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm font-bold text-rose-700 uppercase tracking-wider flex items-center gap-1.5">
+                <AlertTriangle size={14} /> High-Risk Intercept Stream
+              </h2>
+              <span className="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold font-mono">
+                {alerts.length}
+              </span>
+            </div>
+
+            <div className="space-y-2.5 max-h-[400px] overflow-y-auto">
+              {alerts.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
+                  <CheckCircle2 size={22} className="text-emerald-500 mx-auto mb-2" />
                   <p className="text-xs font-semibold text-slate-700">No active critical alerts</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">High & Critical transactions will automatically surface here with investigation evidence.</p>
-                </Card>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    HIGH & CRITICAL transactions surface here automatically.
+                  </p>
+                </div>
               ) : (
-                liveAlerts.slice(0, 15).map((alert, i) => (
-                  <div
-                    key={alert.alert_id || i}
-                    className="p-3.5 bg-white border border-rose-200 rounded-xl shadow-xs hover:border-rose-300 transition-all"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <RiskBadge level={alert.risk_level} size="sm" />
-                        <span className="text-xs font-bold text-slate-900 font-mono">{alert.transaction_id}</span>
+                alerts.slice(0, 20).map((alert, i) => {
+                  const c = RISK_COLOR[alert.risk_level] || RISK_COLOR.HIGH;
+                  return (
+                    <div
+                      key={alert.alert_id || i}
+                      className={`bg-white border rounded-xl p-3.5 shadow-sm hover:shadow-md transition-shadow ${c.border}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <RiskBadge level={alert.risk_level} score={alert.risk_score} />
+                          <span className="text-xs font-bold font-mono text-slate-900">{alert.transaction_id}</span>
+                        </div>
+                        <span className="text-sm font-bold text-rose-600">{fmt(alert.amount)}</span>
                       </div>
-                      <span className="text-xs font-bold text-rose-600">{formatCurrency(alert.amount)}</span>
+                      {alert.explanation && (
+                        <p className="text-xs text-slate-600 mt-2 leading-relaxed">{alert.explanation}</p>
+                      )}
+                      <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-[11px]">
+                        <span className="text-slate-400 font-mono truncate max-w-[180px]">
+                          {alert.primary_driver || 'Risk anomaly detected'}
+                        </span>
+                        <button
+                          onClick={() => navigate(`/investigations?case=${alert.transaction_id}`)}
+                          className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-0.5 shrink-0 ml-2"
+                        >
+                          Investigate <ChevronRight size={12} />
+                        </button>
+                      </div>
                     </div>
-
-                    <p className="text-xs text-slate-700 font-medium mt-2">{alert.explanation}</p>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400 font-mono">{alert.primary_driver || 'Automated Anomaly Gate'}</span>
-                      <button
-                        onClick={() => navigate(`/investigations?case=${alert.transaction_id}`)}
-                        className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1"
-                      >
-                        <span>Investigate</span>
-                        <ChevronRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
         </div>
+      </div>
+
+      {/* ── Footer debug bar ──────────────────────────────── */}
+      <div className="flex flex-wrap gap-4 text-[11px] text-slate-400 font-mono px-1">
+        <span>WS: <strong className={wsStatus === 'connected' ? 'text-emerald-600' : 'text-rose-600'}>{wsStatus}</strong></span>
+        <span>Sim: <strong className={isRunning ? 'text-emerald-600' : 'text-slate-500'}>{isRunning ? (isPaused ? 'paused' : 'running') : 'stopped'}</strong></span>
+        <span>Scenario: <strong className="text-slate-600">{scenario}</strong></span>
+        <span>TPS: <strong className="text-blue-600">{tps}</strong></span>
+        <span>Live events: <strong className="text-slate-600">{transactions.length}</strong></span>
+        <span>DB total: <strong className="text-slate-600">{dbTotal}</strong></span>
       </div>
     </div>
   );

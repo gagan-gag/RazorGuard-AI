@@ -64,9 +64,10 @@ class TransactionGenerator:
         self.total_generated: int = 0
         self.events_by_tier: Dict[str, int] = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
         self.start_time: Optional[float] = None
-        self._worker_task: Optional[asyncio.Task] = None
+        self._worker_task: Optional[Any] = None
         self._generator_lock = threading.Lock()
         self._fixed_seed: Optional[int] = None
+        self._main_loop: Optional[asyncio.AbstractEventLoop] = None
 
     @classmethod
     def get_instance(cls) -> "TransactionGenerator":
@@ -74,6 +75,10 @@ class TransactionGenerator:
             if cls._instance is None:
                 cls._instance = cls()
             return cls._instance
+
+    def set_loop(self, loop: asyncio.AbstractEventLoop):
+        """Register the primary application asyncio event loop."""
+        self._main_loop = loop
 
     def set_seed(self, seed: Optional[int]):
         """Set a fixed seed for deterministic test executions."""
@@ -319,23 +324,48 @@ class TransactionGenerator:
             delay = 1.0 / max(0.1, min(20.0, self.rate_tps))
             await asyncio.sleep(delay)
 
-    def start(self, rate_tps: Optional[float] = None, scenario: Optional[str] = None) -> Dict[str, Any]:
+    def start(self, rate_tps: Optional[float] = None, scenario: Optional[str] = None, loop: Optional[asyncio.AbstractEventLoop] = None) -> Dict[str, Any]:
         """Start the background simulation loop."""
         with self._generator_lock:
-            if rate_tps:
+            if rate_tps is not None:
                 self.rate_tps = max(0.1, min(20.0, float(rate_tps)))
             if scenario and scenario in SCENARIOS:
                 self.scenario = scenario
 
-            if not self.is_running:
+            is_task_alive = False
+            if self._worker_task is not None:
+                if hasattr(self._worker_task, "done"):
+                    is_task_alive = not self._worker_task.done()
+
+            if not self.is_running or not is_task_alive:
                 self.is_running = True
                 self.is_paused = False
                 self.start_time = time.time()
-                try:
-                    loop = asyncio.get_running_loop()
-                    self._worker_task = loop.create_task(self._run_loop())
-                except RuntimeError:
-                    pass
+
+                target_loop = loop or self._main_loop
+                if target_loop is None:
+                    try:
+                        target_loop = asyncio.get_running_loop()
+                    except RuntimeError:
+                        pass
+
+                if target_loop and target_loop.is_running():
+                    try:
+                        # Schedule task directly if we are on the loop, or threadsafe if on another thread
+                        try:
+                            current_loop = asyncio.get_running_loop()
+                        except RuntimeError:
+                            current_loop = None
+
+                        if current_loop is target_loop:
+                            self._worker_task = target_loop.create_task(self._run_loop())
+                        else:
+                            self._worker_task = asyncio.run_coroutine_threadsafe(self._run_loop(), target_loop)
+                        logger.info(f"[Generator] Started simulation worker task on event loop {target_loop}")
+                    except Exception as e:
+                        logger.error(f"[Generator] Failed to schedule worker task: {e}")
+                else:
+                    logger.error("[Generator] Cannot start simulation: No active asyncio event loop registered")
 
             return self.get_status()
 
@@ -344,8 +374,12 @@ class TransactionGenerator:
         with self._generator_lock:
             self.is_running = False
             self.is_paused = False
-            if self._worker_task and not self._worker_task.done():
-                self._worker_task.cancel()
+            if self._worker_task:
+                try:
+                    if hasattr(self._worker_task, "cancel"):
+                        self._worker_task.cancel()
+                except Exception:
+                    pass
                 self._worker_task = None
             return self.get_status()
 

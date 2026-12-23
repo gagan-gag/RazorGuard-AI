@@ -30,13 +30,24 @@ import app.models  # Ensures ALL models (including Milestone 1 additions) are re
 from app.api import api_router
 
 
+import asyncio
+from app.realtime.event_generator import TransactionGenerator
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
     Application lifespan handler.
     Auto-creates all database tables (including new realtime_* tables) on startup.
     Existing tables are not affected — create_all is idempotent.
+    Registers the main asyncio event loop with the TransactionGenerator singleton.
     """
+    try:
+        loop = asyncio.get_running_loop()
+        TransactionGenerator.get_instance().set_loop(loop)
+    except Exception as e:
+        print(f"Warning: Failed to register event loop with generator: {e}")
+
     try:
         Base.metadata.create_all(bind=engine)
     except Exception as e:
